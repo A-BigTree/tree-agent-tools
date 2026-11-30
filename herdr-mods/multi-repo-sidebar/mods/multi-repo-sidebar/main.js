@@ -21,7 +21,7 @@ import {
   watchFolder,
   window,
 } from "herdr";
-import { baseName, buildRequirements, displayName, normalizeId } from "./lib/model.js";
+import { baseName, buildRequirements, displayName, normalizeId, rankOf } from "./lib/model.js";
 import {
   DOCK_OFF_KEY,
   DOCK_SEQ_KEY,
@@ -58,7 +58,18 @@ import {
   normalizePreferences,
   togglePreference as flipPreference,
 } from "./lib/preferences.js";
-import { Avatar, BranchStatus, CountPill, Icon, IconButton, ProgramIcon, Rail, Status, ToggleRow } from "./lib/ui.js";
+import { Avatar, AgentStatus, BranchStatus, CountPill, Icon, IconButton, ProgramIcon, Rail, Status, ToggleRow } from "./lib/ui.js";
+import {
+  SORTS,
+  collectAgents,
+  formatDuration,
+  groupRows,
+  kidStatus,
+  normalizeSort,
+  trackChanges,
+} from "./lib/agents-view.js";
+
+const AGENT_CHANGED_KEY = "multi-repo.agents.changed";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -117,13 +128,51 @@ export default class RequirementsSidebar extends View {
     this.dock = null;
     this.dockBase = null;
     this.dockCooldown = 0;
+    this.agentChanged = readMap(AGENT_CHANGED_KEY);
+    this.folded = new Set();
+    this.agentHover = null;
+    this.agentListed = new Map();
     const panel = props()?.panel;
-    this.panel = panel === "settings" || panel === "actions" ? panel : "sidebar";
+    this.panel = panel === "settings" || panel === "actions" || panel === "sort" ? panel : "sidebar";
     if (!checking() && this.panel === "sidebar") {
       cx.timer.after(500, (cx) => this.refreshBranches(cx));
       cx.timer.every(1500, (cx) => this.refreshBranches(cx));
       cx.timer.every(1000, (cx) => this.dockTick(cx));
+      cx.timer.every(30000, (cx) => {
+        this.touchAgents(Date.now());
+        if (this.view() === "agents") cx.notify();
+      });
     }
+  }
+
+  view() {
+    return shared("multi-repo.view") === "agents" ? "agents" : "requirements";
+  }
+
+  setView(view) {
+    setShared("multi-repo.view", view === "agents" ? "agents" : "requirements");
+  }
+
+  agentSort() {
+    return normalizeSort(shared("agents.sort"));
+  }
+
+  touchAgents(now) {
+    const rows = agents().map((agent) => ({ address: agent.address, status: agent.status }));
+    const tracked = trackChanges(rows, this.agentChanged, now);
+    if (!tracked.dirty) return;
+    this.agentChanged = tracked.changed;
+    writeMap(AGENT_CHANGED_KEY, this.agentChanged);
+  }
+
+  openSortMenu() {
+    openOverlay({
+      mod: "multi-repo-sidebar",
+      kind: "popup",
+      width: 200,
+      height: 150,
+      props: { panel: "sort" },
+    });
   }
 
   preferences() {
@@ -139,7 +188,7 @@ export default class RequirementsSidebar extends View {
       mod: "multi-repo-sidebar",
       kind: "popup",
       width: 280,
-      height: 320,
+      height: 340,
       props: { panel: "settings" },
     });
   }
@@ -843,6 +892,10 @@ export default class RequirementsSidebar extends View {
     const t = theme();
     if (this.panel === "settings") return this.settings(t);
     if (this.panel === "actions") return this.actions(t);
+    if (this.panel === "sort") return this.sortMenu(t);
+    const focus = focused();
+    this.focusedTerminal = focus?.terminal ?? focus?.agent ?? null;
+    if (this.view() === "agents") return this.agentsPanel(t, focus);
     this.prefs = this.preferences();
     const model = buildRequirements({
       spaces: spaces(),
@@ -853,8 +906,6 @@ export default class RequirementsSidebar extends View {
       homeFolder: home(),
     });
     this.model = model;
-    const focus = focused();
-    this.focusedTerminal = focus?.terminal ?? focus?.agent ?? null;
     setAgentOrder(model.order);
     if (narrow()) return this.rail(t, model);
     return this.full(t, model);
@@ -942,7 +993,15 @@ export default class RequirementsSidebar extends View {
           .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.muted).child("在 Herdr 设置中切换布局"))
           .child(div().text_size(11).text_color(t.dim).child("›")),
       )
-      .child(div().px(4).pt(2).text_size(10).text_color(t.dim).child("设置保存在 shared.json"));
+      .child(div().px(4).pt(2).text_size(10).text_color(t.dim).child("设置保存在 shared.json"))
+      .child(
+        div()
+          .px(4)
+          .pt(2)
+          .text_size(10)
+          .text_color(t.dim)
+          .child(`Agents 视图排序：${this.agentSort() === "priority" ? "按优先级" : "按需求分组"}`),
+      );
   }
 
   setDockColumns(value) {
@@ -1072,6 +1131,411 @@ export default class RequirementsSidebar extends View {
     this.closeSettings();
   }
 
+  header(t, requirementCount, agentCount) {
+    const view = this.view();
+    const sort = this.agentSort();
+    const tab = (id, label, active, count, onClick) =>
+      h_flex()
+        .id(id)
+        .h(22)
+        .px(7)
+        .gap(4)
+        .rounded(6)
+        .items_center()
+        .cursor_pointer()
+        .when(active, (el) => el.bg(t.selected))
+        .when(!active, (el) => el.hover((style) => style.bg(t.hover)))
+        .on_click(onClick)
+        .child(div().text_size(11.5).font_medium().text_color(active ? t.foreground : t.dim).child(label))
+        .when(count > 0, (el) => el.child(CountPill(count)));
+    return h_flex()
+      .h(40)
+      .flex_none()
+      .px(12)
+      .pb(4)
+      .items_center()
+      .justify_between()
+      .child(
+        h_flex()
+          .gap(2)
+          .items_center()
+          .child(tab("view-requirements", "需求", view === "requirements", requirementCount, () => this.setView("requirements")))
+          .child(tab("view-agents", "Agents", view === "agents", agentCount, () => this.setView("agents"))),
+      )
+      .child(
+        h_flex()
+          .gap(2)
+          .items_center()
+          .when(view === "agents", (el) =>
+            el.child(
+              IconButton({
+                id: "agents-sort",
+                icon: sort === "priority" ? "clock" : "layers",
+                label: `排序 Agents：${sort === "priority" ? "按优先级" : "按需求分组"}`,
+                onClick: () => this.openSortMenu(),
+              }),
+            ),
+          )
+          .when(view === "requirements", (el) =>
+            el.child(
+              IconButton({
+                id: "requirements-new-space",
+                icon: "plus",
+                label: "New requirement space",
+                onClick: () => run("space.new"),
+              }),
+            ),
+          )
+          .child(
+            IconButton({
+              id: "requirements-settings",
+              icon: "settings",
+              label: "Sidebar settings",
+              onClick: () => this.openSettings(),
+            }),
+          ),
+      );
+  }
+
+  sortMenu(t) {
+    const on = this.agentSort();
+    return v_flex()
+      .id("multi-repo-sort")
+      .w_full()
+      .p(5)
+      .bg(t.popover)
+      .text_size(12.8)
+      .child(div().px(8).pt(4).pb(6).text_size(11).text_color(t.dim).child("排序 Agents"))
+      .children(
+        SORTS.map((sort) =>
+          h_flex()
+            .id(`sort-${sort.id}`)
+            .h(31)
+            .px(8)
+            .gap(9)
+            .rounded(7)
+            .items_center()
+            .text_color(t.foreground)
+            .hover((style) => style.bg(t.hover))
+            .on_click(() => {
+              setShared("agents.sort", sort.id);
+              const id = props()?.overlay;
+              if (id) closeOverlay(id);
+            })
+            .child(Icon(sort.icon, 14).text_color(t.muted))
+            .child(div().flex_1().child(sort.label))
+            .when(sort.id === on, (el) => el.child(Icon("check", 14).text_color(t.foreground))),
+        ),
+      );
+  }
+
+  agentsPanel(t, focus) {
+    this.model = null;
+    const now = Date.now();
+    const data = collectAgents({
+      agents: agents(),
+      terminals: terminals(),
+      spaces: spaces(),
+      panes: panes(),
+      focused: focus,
+    });
+    this.agentListed = data.listed;
+    this.touchAgents(now);
+    const groups = groupRows(data.rows, this.agentSort(), this.agentChanged);
+    const display = groups.flatMap((group) => group.members);
+    setAgentOrder(display.map((row) => row.address));
+    if (narrow()) return this.agentsRail(t, display);
+    return this.agentsFull(t, data, groups, now);
+  }
+
+  agentsFull(t, data, groups, now) {
+    const byPriority = this.agentSort() === "priority";
+    const rows = groups.flatMap((group) => [
+      this.groupHeader(t, group, byPriority),
+      ...(this.folded.has(group.id) ? [] : group.members.flatMap((agent) => this.agentRows(t, agent, byPriority, now))),
+    ]);
+    return v_flex()
+      .id("multi-repo-agents")
+      .size_full()
+      .min_h(0)
+      .bg(t.chrome)
+      .border_t(1)
+      .border_color(t.border)
+      .text_size(13)
+      .child(this.header(t, spaces().length, data.listed.size))
+      .when(data.rows.length === 0, (el) =>
+        el.child(div().px(12).pt(4).text_size(12).text_color(t.dim).child("暂无 agent 状态。Agent 上报状态后会出现在这里。")),
+      )
+      .child(
+        v_flex()
+          .id("agents-list")
+          .flex_1()
+          .min_h(0)
+          .px(8)
+          .pb(10)
+          .overflow_y_scrollbar()
+          .mode("always")
+          .children(rows),
+      );
+  }
+
+  groupHeader(t, group, byPriority) {
+    const open = !this.folded.has(group.id);
+    const top = group.members.reduce((best, agent) => (rankOf(agent.status) > rankOf(best) ? agent.status : best), null);
+    return h_flex()
+      .id(group.id)
+      .h(28)
+      .flex_none()
+      .px(8)
+      .pt(6)
+      .gap(6)
+      .items_center()
+      .text_size(11)
+      .font_medium()
+      .cursor_pointer()
+      .hover((style) => style.text_color(t.foreground))
+      .on_click((_event, cx) => {
+        open ? this.folded.add(group.id) : this.folded.delete(group.id);
+        cx.notify();
+      })
+      .child(div().truncate().text_color(t[group.status] ?? t.dim).child(group.label))
+      .when(byPriority || !open, (el) => el.child(div().text_color(t.dim).child(String(group.members.length))))
+      .child(div().flex_1())
+      .when(!open, (el) =>
+        el
+          .when(!byPriority && top && top !== "idle", (inner) => inner.child(AgentStatus(t, top, true)))
+          .child(Icon("chevron-right", 11).text_color(t.dim)),
+      );
+  }
+
+  agentRows(t, agent, byPriority, now) {
+    const rows = [this.agentRow(t, agent, byPriority, now)];
+    if (!this.folded.has(agent.address)) {
+      for (const sub of agent.subs) rows.push(this.subAgentRow(t, sub, byPriority));
+    }
+    return rows;
+  }
+
+  agentRow(t, agent, byPriority, now) {
+    const icon = ProgramIcon(agent.program, 16);
+    const full = byPriority || agent.pinned;
+    const name = full ? agent.spaceName || agent.label : (agent.detail ?? agent.label);
+    const idle = agent.status === "idle" && !agent.focused;
+    const since = this.agentChanged[agent.address]?.at ?? 0;
+    const pinned = agent.pinned;
+    return h_flex()
+      .id(`agent-${agent.address}`)
+      .h(30)
+      .flex_none()
+      .px(8)
+      .gap(9)
+      .rounded(8)
+      .items_center()
+      .when(agent.focused, (el) => el.bg(t.selected))
+      .cursor_pointer()
+      .hover((style) => style.bg(t.hover))
+      .on_hover((on, cx) => {
+        if (on) this.agentHover = agent.address;
+        else if (this.agentHover === agent.address) this.agentHover = null;
+        cx.notify();
+      })
+      .on_click(() => run("pane.focus", { pane: agent.pane }))
+      .on_mouse_down("right", () => this.openAgentMenu(agent))
+      .when(Boolean(icon), (el) =>
+        el.child(
+          div()
+            .id(`agent-fold-${agent.address}`)
+            .when(agent.subs.length > 0, (inner) =>
+              inner.on_click((_event, cx) => {
+                cx.stop_propagation();
+                this.folded.has(agent.address) ? this.folded.delete(agent.address) : this.folded.add(agent.address);
+                cx.notify();
+              }),
+            )
+            .child(icon),
+        ),
+      )
+      .child(
+        h_flex()
+          .flex_1()
+          .min_w(0)
+          .gap(5)
+          .items_center()
+          .child(div().min_w(0).max_w(full && agent.detail ? 120 : 200).truncate().text_color(idle ? t.muted : t.foreground).child(name))
+          .when(full && Boolean(agent.detail), (el) =>
+            el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${agent.detail}`)),
+          ),
+      )
+      .when(Boolean(agent.machine), (el) => el.child(div().text_size(10).text_color(t.dim).child(agent.machine)))
+      .when(agent.subs.length > 0, (el) => el.child(this.foldButton(t, agent)))
+      .when(this.agentHover === agent.address, (el) =>
+        el.child(
+          div()
+            .id(`agent-pin-${agent.address}`)
+            .flex_none()
+            .p(2)
+            .rounded(4)
+            .text_color(t.dim)
+            .cursor_pointer()
+            .tooltip(pinned ? "取消置顶" : "置顶")
+            .hover((style) => style.bg(t.hover).text_color(t.foreground))
+            .on_click((_event, cx) => {
+              cx.stop_propagation();
+              run("terminal.pin", { terminal: agent.address, pinned: !pinned });
+              this.agentHover = null;
+              cx.notify();
+            })
+            .child(Icon(pinned ? "pin-off" : "pin", 13)),
+        ),
+      )
+      .when(this.agentHover !== agent.address && since > 0, (el) =>
+        el.child(div().flex_none().text_size(11).text_color(t.dim).child(formatDuration(now - since))),
+      )
+      .child(AgentStatus(t, agent.status, byPriority && !pinned));
+  }
+
+  foldButton(t, agent) {
+    const statuses = agent.subs.map((sub) => kidStatus(sub.t, this.agentListed));
+    const top = statuses.reduce((best, status) => (rankOf(status) > rankOf(best) ? status : best), null);
+    const open = !this.folded.has(agent.address);
+    return div()
+      .id(`agent-fold-count-${agent.address}`)
+      .h(18)
+      .px(3)
+      .gap(3)
+      .flex()
+      .items_center()
+      .rounded(4)
+      .text_size(11)
+      .text_color(open ? t.dim : (t[top] ?? t.dim))
+      .cursor_pointer()
+      .hover((style) => style.bg(t.hover).text_color(t.foreground))
+      .on_click((_event, cx) => {
+        cx.stop_propagation();
+        open ? this.folded.add(agent.address) : this.folded.delete(agent.address);
+        cx.notify();
+      })
+      .child(Icon(open ? "chevron-down" : "chevron-right", 11))
+      .when(!open, (el) => el.child(String(agent.subs.length)));
+  }
+
+  subAgentRow(t, sub, byPriority) {
+    const terminal = sub.t;
+    const status = kidStatus(terminal, this.agentListed);
+    const icon = ProgramIcon(terminal.program, 14);
+    const active = terminal.address === this.focusedTerminal;
+    const listed = this.agentListed.has(terminal.address);
+    return h_flex()
+      .id(`sub-${terminal.address}`)
+      .h(26)
+      .flex_none()
+      .pl(8)
+      .pr(8)
+      .gap(6)
+      .rounded(8)
+      .items_center()
+      .when(active, (el) => el.bg(t.selected))
+      .hover((style) => style.bg(t.hover))
+      .on_click(() =>
+        listed ? run("pane.focus", { terminal: terminal.address }) : run("terminal.peek", { terminal: terminal.address }),
+      )
+      .children(sub.lines.map((line) => Rail(line, 8)))
+      .when(Boolean(icon), (el) => el.child(icon))
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .truncate()
+          .text_size(12.5)
+          .text_color(active ? t.foreground : t.muted)
+          .child(terminal.name || terminal.template || terminal.program?.name || terminal.address),
+      )
+      .child(AgentStatus(t, status, byPriority));
+  }
+
+  agentsRail(t, display) {
+    return v_flex()
+      .id("agents-rail")
+      .size_full()
+      .min_h(0)
+      .bg(t.chrome)
+      .border_t(1)
+      .border_color(t.border)
+      .items_center()
+      .child(
+        v_flex()
+          .flex_1()
+          .min_h(0)
+          .pt(6)
+          .gap(2)
+          .items_center()
+          .overflow_y_scrollbar()
+          .mode("always")
+          .children(
+            display.map((agent, index) =>
+              h_flex()
+                .id(`rail-agent-${agent.address}`)
+                .w(32)
+                .h(26)
+                .flex_none()
+                .gap(2)
+                .justify_center()
+                .items_center()
+                .rounded(6)
+                .when(agent.focused, (el) => el.bg(t.selected))
+                .hover((style) => style.bg(t.hover))
+                .on_click(() => run("pane.focus", { pane: agent.pane }))
+                .tooltip(`${agent.label}${agent.spaceName ? ` · ${agent.spaceName}` : ""}`)
+                .child(div().text_size(10).text_color(agent.focused ? t.foreground : t.dim).child(String(index + 1)))
+                .child(AgentStatus(t, agent.status, true)),
+            ),
+          ),
+      )
+      .child(this.railFooter(t));
+  }
+
+  railFooter(t) {
+    const view = this.view();
+    const button = (id, label, active, onClick) =>
+      div()
+        .id(id)
+        .size(22)
+        .flex_none()
+        .rounded(4)
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(11)
+        .text_color(active ? t.foreground : t.dim)
+        .when(active, (el) => el.bg(t.selected))
+        .cursor_pointer()
+        .hover((style) => style.bg(t.hover).text_color(t.foreground))
+        .on_click(onClick)
+        .child(label);
+    return h_flex()
+      .flex_none()
+      .pb(4)
+      .gap(2)
+      .items_center()
+      .child(button("rail-view-requirements", "≡", view === "requirements", () => this.setView("requirements")))
+      .child(button("rail-view-agents", "A", view === "agents", () => this.setView("agents")))
+      .child(
+        div()
+          .id("requirements-expand")
+          .size(22)
+          .flex_none()
+          .flex()
+          .items_center()
+          .justify_center()
+          .text_size(13)
+          .text_color(t.dim)
+          .cursor_pointer()
+          .hover((style) => style.text_color(t.foreground))
+          .on_click(() => this.toggleSidebar())
+          .child("»"),
+      );
+  }
+
   full(t, model) {
     const activeIndex = model.requirements.findIndex((requirement) => requirement.active);
     const active = model.requirements[activeIndex]?.id;
@@ -1087,43 +1551,7 @@ export default class RequirementsSidebar extends View {
       .border_t(1)
       .border_color(t.border)
       .text_size(13)
-      .child(
-        h_flex()
-          .h(40)
-          .flex_none()
-          .px(14)
-          .pb(4)
-          .items_center()
-          .justify_between()
-          .child(
-            h_flex()
-              .gap(6)
-              .items_center()
-              .child(div().text_size(11.5).font_medium().text_color(t.dim).child("需求"))
-              .child(CountPill(model.requirements.length)),
-          )
-          .child(
-            h_flex()
-              .gap(2)
-              .items_center()
-              .child(
-                IconButton({
-                  id: "requirements-settings",
-                  icon: "settings",
-                  label: "Sidebar settings",
-                  onClick: () => this.openSettings(),
-                }),
-              )
-              .child(
-                IconButton({
-                  id: "requirements-new-space",
-                  icon: "plus",
-                  label: "New requirement space",
-                  onClick: () => run("space.new"),
-                }),
-              ),
-          ),
-      )
+      .child(this.header(t, model.requirements.length, agents().length))
       .child(
         v_flex()
           .id("requirements-list")
@@ -1359,22 +1787,6 @@ export default class RequirementsSidebar extends View {
             ),
           ),
       )
-      .child(
-        h_flex()
-          .h(28)
-          .flex_none()
-          .items_center()
-          .justify_center()
-          .child(
-            div()
-              .id("requirements-expand")
-              .text_size(13)
-              .text_color(t.dim)
-              .cursor_pointer()
-              .hover((style) => style.text_color(t.foreground))
-              .on_click(() => this.toggleSidebar())
-              .child("»"),
-          ),
-      );
+      .child(this.railFooter(t));
   }
 }

@@ -84,17 +84,53 @@ export function Status(t, status) {
   return div().size(7).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
 }
 
-export function Rail(kind) {
+export function AgentStatus(t, status, compact = false) {
+  if (!status) return div().size(7).flex_none();
+  const color = t[status] ?? t.dim;
+  if (status === "working")
+    return svg("mods/multi-repo-sidebar/icons/spinner.svg").size(12).mx(1).flex_none().text_color(t.working).spin(900);
+  if (status === "blocked" && compact)
+    return div()
+      .flex_none()
+      .size(14)
+      .rounded(4)
+      .bg(`${t.blocked}26`)
+      .text_size(10.5)
+      .font_bold()
+      .text_color(t.blocked)
+      .flex()
+      .items_center()
+      .justify_center()
+      .child("!");
+  if (status === "blocked")
+    return div()
+      .flex_none()
+      .px(6)
+      .h(18)
+      .rounded(5)
+      .bg(`${t.blocked}26`)
+      .text_size(10.5)
+      .font_semibold()
+      .text_color(t.blocked)
+      .flex()
+      .items_center()
+      .child("Needs you");
+  if (status === "idle")
+    return div().size(7).mx(3).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
+  return div().size(7).mx(3).flex_none().rounded(4).bg(status === "done" ? color : `${t.dim}00`);
+}
+
+export function Rail(kind, width = 12) {
   const t = theme();
-  const line = () => div().absolute().left(5).border_color(t.border);
+  const line = () => div().absolute().left(Math.floor(width / 2) - 1).border_color(t.input);
   return div()
     .relative()
-    .w(12)
+    .w(width)
     .flex_none()
     .self_stretch()
-    .when(kind === "│" || kind === "├", (el) => el.child(line().top(0).bottom(0).border_l(1)))
+    .when(kind === "│" || kind === "├", (el) => el.child(line().top(0).bottom(0).border_l(1.5)))
     .when(kind === "├" || kind === "└", (el) =>
-      el.child(line().top(0).h(13).w(6).border_l(1).border_b(1).rounded_bl(4)),
+      el.child(line().top(0).h(13).w(Math.floor(width / 2)).border_l(1.5).border_b(1.5).rounded_bl(4)),
     );
 }
 

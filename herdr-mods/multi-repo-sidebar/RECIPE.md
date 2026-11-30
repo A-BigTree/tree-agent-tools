@@ -1,6 +1,6 @@
 # Multi-Repo Sidebar
 
-A Herdr sidebar mod for requirements that fan out across several repositories. Each space becomes a requirement, the workspace repository and its agents sit underneath it, and the repositories that the workspace agent spawned its sub-agents into are shown as dim labels above those agents. Powerlevel10k-style git state sits after each repository name; branch names stay on their own line, so long project names no longer hide them. A gear button opens a small display-settings panel. The share also installs a layout card named `Multi-Repo-Sidebar` under `Settings → Look → Layout`, which is the manual switch entry; it keeps Herdr's default thumbnail, and a mod-only install has no entry at all.
+A Herdr sidebar mod for requirements that fan out across several repositories. Each space becomes a requirement, the workspace repository and its agents sit underneath it, and the repositories that the workspace agent spawned its sub-agents into are shown as dim labels above those agents. Powerlevel10k-style git state sits after each repository name; branch names stay on their own line, so long project names no longer hide them. A `需求 | Agents` switch at the top opens an agents view that mirrors Herdr's default agent list, grouped by requirement or ordered by priority. A gear button opens a small display-settings panel. The share also installs a layout card named `Multi-Repo-Sidebar` under `Settings → Look → Layout`, which is the manual switch entry; it keeps Herdr's default thumbnail, and a mod-only install has no entry at all.
 
 ![Multi-Repo Sidebar](preview.png)
 
@@ -8,7 +8,7 @@ A Herdr sidebar mod for requirements that fan out across several repositories. E
 
 The mod fills one sidebar block. The recommended width is 280px; the block needs `min: 90`, and below 160px it switches to a compact rail.
 
-- **Header**, 40px tall: a 11.5px `dim` label `需求`, a 16px-tall count pill, and 26px gear and `+` buttons.
+- **Header**, 40px tall: a segmented `需求 | Agents` control with count pills, plus 26px icon buttons. The requirement view shows gear and `+`; the agents view shows the sort toggle (`layers` for grouped, `clock` for priority) and gear.
 - **Requirement row**, 28px tall: an 18px colored avatar, the requirement name in `foreground`, a live-terminal count pill, and — when the row is the active space — the `selected` background. The avatar color is the stored `space.colors` value or a deterministic color from the name. Drag it up or down to reorder spaces; the drop edge shows a 2px `accent` line.
 - **Workspace repository line**, 23px tall, flush left with the requirement name: a 12px folder icon in `muted`, the workspace repository name in `muted`, then git state on the right.
 - **Workspace branch line**, 20px tall, left-aligned with the folder icon: 10.5px branch name in `dim`. Long branches get their own line instead of being truncated behind the repository name.
@@ -16,7 +16,10 @@ The mod fills one sidebar block. The recommended width is 280px; the block needs
 - **Repository label**, 24px tall, indented 24px: a 12px branch icon and repository name both in `dim`, git state on the right, and a count pill when more than one direct agent lives in that repository.
 - **Repository branch line**, 20px tall, left-aligned with the repository icon: branch name in `dim`.
 - **Repository agents and sub-agents**, 26px tall: repository agents are indented 24px and use a 12px tree rail; deeper sub-agents keep the same rail style at 12px per level. Agent names use `foreground`, so agents read as the subject and repositories read as descriptions. Agent status is on the right.
-- **Rail below 160px**: 32×28 requirement cells with the 18px avatar and a `»` control at the bottom.
+- **Agents group header**, 28px tall: the requirement name or priority section (`Needs you`, `Done`, `Working`, `Idle`), a count, and, when folded, the most urgent status badge plus `›`.
+- **Agent row**, 30px tall: a 16px program icon, the agent name, an optional `· detail`, the machine for remote agents, a sub-agent fold chevron, relative time, and the status. Hovering swaps the time for a 13px pin button.
+- **Agent sub-agent row**, 26px tall: 8px indent with 8px tree rails and a 6px gap (each deeper level adds 10px), a 14px program icon, the terminal name, and status.
+- **Rail below 160px**: the requirement view keeps 32×28 avatar cells; the agents view shows compact 32×26 rows with a small index and status. Both end with an `≡` / `A` view toggle and a `»` expand control.
 
 All colors come from `theme()`: `chrome`, `border`, `foreground`, `muted`, `dim`, `selected`, `hover`, `working`, `accent`, `blocked`, `ansi1`, `ansi2`.
 
@@ -40,6 +43,15 @@ Git state, after the repository name:
 - `⇣N` commits to pull, `ansi1` color.
 - Icon and number are separate 10.5px text nodes with `gap(2)`; status groups have `gap(7)`.
 
+Agents view, mirroring Herdr's built-in `agents` mod:
+
+- `shared("multi-repo.view")` is `"requirements"` or `"agents"`; `shared("agents.sort")` is `"grouped"` or `"priority"`, the same key the built-in mod uses.
+- Rows come from `agents()`; live `terminals()` children become a tree. A sub-agent that also appears in `agents()` gets no row of its own unless pinned. Sub status: `error` → `blocked`, `done` → `idle`; a listed sub-agent keeps its own state.
+- `grouped`: groups are requirements, ordered by their most urgent agent; agents inside a group are ordered by urgency, last change time, then `seq`.
+- `priority`: `Needs you`, `Working`, `Done`, `Idle` sections; rows read `requirement · detail`.
+- A parent's urgency is the max of its own rank and its sub-agents' ranks. Grouped headers hide their count while open; folded groups show the count and the most urgent status.
+- Status changes are stamped in `localStorage["multi-repo.agents.changed"]` (separate from the built-in mod's `changed`); relative time refreshes on a 30s tick. Agents view sets `setAgentOrder` to its visible order; the requirement view sets it to the tree order.
+
 Clicks and keys:
 
 - Requirement row drag: mouse down stores the space id, mouse move marks the row under the pointer when it is on the same machine, mouse up runs `run("space.move", { id: from, index: target + 1 })`; a 2px `accent` line marks the drop edge and the dragged row dims to 0.5 opacity.
@@ -51,7 +63,10 @@ Clicks and keys:
 - Repository label: focuses its first agent.
 - Terminal with a pane: `run("pane.focus", { pane })`.
 - Terminal with no pane (a child sub-agent): `run("terminal.peek", { terminal })`, which opens the peek window.
-- Narrow rail avatar: selects the space. `»`: restores `sidebar.width` from `shared()` or calls `run("layout.resize", { id: "sidebar", px: 76/44 })`.
+- Agents view row: `run("pane.focus", { pane })`; right click reuses this mod's `panel: "actions"` popup. A listed sub-agent uses `pane.focus` by terminal, others use `terminal.peek`. The hover pin calls `run("terminal.pin", { terminal, pinned })`.
+- Agents group header or fold chevron: toggles that group or agent in memory.
+- Sort button: `openOverlay` with this mod and `props: { panel: "sort" }`; an item writes `shared("agents.sort")` and closes the popup.
+- Narrow rail avatar: selects the space. `≡` / `A`: switches the sidebar view. `»`: restores `sidebar.width` from `shared()` or calls `run("layout.resize", { id: "sidebar", px: 76/44 })`.
 
 Right-click an agent row opens this mod's small popup (`props: { panel: "actions", terminal }`). Its item dock count comes from `dockableChildren(terminals(), panes(), address)`; clicking it writes `shared("multi-repo.dockRequest")` and closes the popup. The sidebar instance picks the request up on its next tick, clears it, drops any `dockOff` entry for that parent, and runs the same `startDock` state machine (create or append).
 
@@ -77,17 +92,18 @@ mods/multi-repo-sidebar/
   mod.json
   main.js
   lib/model.js
+  lib/agents-view.js
   lib/branches.js
   lib/preferences.js
   lib/ui.js
-  icons/{branch,chevron-down,chevron-right,folder,plus,settings,spinner}.svg
+  icons/{branch,check,chevron-down,chevron-right,clock,folder,layers,pin,pin-off,plus,settings,spinner}.svg
   THIRD_PARTY.md
 ```
 
 `mod.json`:
 
 ```json
-{ "version": "0.3.0", "place": "none", "title": "Multi-Repo Sidebar" }
+{ "version": "0.5.0", "place": "none", "title": "Multi-Repo Sidebar" }
 ```
 
 ## Install
@@ -128,6 +144,7 @@ The share also ships `layouts/Multi-Repo-Sidebar.json`. Herdr Settings lists lay
 Data path:
 
 - `spaces()`, `agents()`, `terminals()`, `panes()`, `focused()`, `layout()` from `herdr`.
+- Agents view uses `agents()` as rows, `terminals()` for live sub-agent trees, `spaces()` for tab names, and `panes()` for the lead terminal of each tab. It reads no git data and starts no git timers.
 - All live terminals in a space enter one tree. A terminal without `herdr.space` inherits the space from its parent; if the parent is gone, the `where` label is a fallback.
 - Workspace repository: the first live top-level terminal's `cwd` that is not `home()`, else `space.folder`. Repository name and branch come from git.
 - Direct children of each top-level agent are grouped by their git root (`git rev-parse --path-absolute --show-toplevel`), not by the immediate `cwd`. Same root means one repository label. Deeper sub-agents stay under their parent.
@@ -163,7 +180,8 @@ Icons are seven Lucide SVG files, ISC licensed; `THIRD_PARTY.md` carries the not
 - The mod folder name is part of every icon path (`mods/multi-repo-sidebar/icons/...`). Renaming the folder requires changing `Icon()` and `ProgramIcon` asset paths.
 - `place: "none"` means the mod draws nothing until a layout block points at it. The shipped layout is the entry point; installing only `mods/multi-repo-sidebar` leaves Settings unchanged and gives the person no place to switch.
 - The settings panel is the same mod under `props().panel === "settings"`; that copy must render no tree and start no git timers. Keep the `shared` key shape stable, or old `shared.json` values will silently reset.
-- There is no aggregate status and no repository/sub-agent fold. Only requirement collapse exists.
+- There is no aggregate status in the requirement view and no repository/sub-agent fold there; only requirement collapse exists. The agents view has its own group and sub-agent folds.
+- `shared("multi-repo.view")` and `shared("agents.sort")` are shared state: every sidebar copy follows the same view. `agents.sort` is the built-in agents mod's key, so both lists stay in step. `multi-repo.agents.changed` is intentionally a separate localStorage key, so the built-in mod's timestamps are not overwritten.
 - Only `state: "live"` terminals are shown. Finished sub-agents disappear; the branch cache is in memory and disappears on reload.
 - The workspace repository line follows the first live top-level terminal, not `space.folder`, unless all live terminals are in `home()`. A space whose agent moved to another repository will show the moved repository.
 - A child sub-agent with no pane cannot be focused like a pane; `terminal.peek` opens its peek window instead.
@@ -178,3 +196,4 @@ Icons are seven Lucide SVG files, ISC licensed; `THIRD_PARTY.md` carries the not
 4. Each repository name shows git state right after it; the branch line below shows only the branch and never repeats the status. Toggling `Git 状态` off hides every status but keeps branch lines; toggling `仓库分支名` off hides every branch line but keeps status.
 5. Clicking the active requirement row collapses and expands the workspace; clicking an inactive one selects it. Narrowing the sidebar below 160px shows the rail. The settings panel's `在 Herdr 设置中切换布局` row closes it and opens `Settings → Look`.
 6. `herdr-app status` reports `errors: []` after switching layouts.
+7. The `Agents` tab lists agents with program icons, status, relative time and sub-agent folds; the sort button switches between requirement groups and priority sections; pinning and narrow-rail rows both work.

@@ -8,6 +8,8 @@ Agent 工具集合，目前包含 Herdr Desktop 的侧边栏 mod。
 
 把 Herdr 的 space 组织成「需求 → 工作区仓库 → 代码仓库 → Agent / 子 Agent」的侧边栏。需求行展示工作区仓库；直接子 Agent 按其 git 仓库聚类，仓库名作为弱化描述，Agent 作为视觉主体；分支单独一行，并显示 powerlevel10k 风格的 git 状态（`!N`、`+N`、`?N`、`✘N`、`⇡N`、`⇣N`）。
 
+顶部可在「需求」和「Agents」两个视图间切换。Agents 视图对齐 Herdr 默认的 agent 列表，展示程序图标、状态、相对时间、子 Agent 树和置顶，并支持按需求分组与按优先级排序；窄栏下显示紧凑的 agent 状态行。
+
 ![Multi-Repo Sidebar](herdr-mods/multi-repo-sidebar/preview.png)
 
 - 源码和分享包：`herdr-mods/multi-repo-sidebar/`
