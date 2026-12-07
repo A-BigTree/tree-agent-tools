@@ -614,7 +614,7 @@ export default class RepoPanel extends View {
           .gap(8)
           .items_center()
           .child(div().flex_1().min_w(0).text_size(12).text_color(t.ansi1).child(state.slice(6)))
-          .child(this.action("repo-panel-diagram-retry", "重试", (cx) => this.renderDiagram(segment.code, cx))),
+          .child(this.action(`repo-panel-diagram-retry-${id}`, "重试", (cx) => this.renderDiagram(segment.code, cx))),
       );
     return frame(
       h_flex()
@@ -623,7 +623,7 @@ export default class RepoPanel extends View {
         .gap(8)
         .items_center()
         .child(div().flex_1().min_w(0).text_size(12).text_color(t.dim).child("mermaid 图表"))
-        .child(this.action("repo-panel-diagram-render", "渲染", (cx) => this.renderDiagram(segment.code, cx))),
+        .child(this.action(`repo-panel-diagram-render-${id}`, "渲染", (cx) => this.renderDiagram(segment.code, cx))),
     );
   }
 
@@ -637,12 +637,11 @@ export default class RepoPanel extends View {
       .flex()
       .items_center()
       .rounded(6)
-      .text_size(11.5)
-      .text_color(t.foreground)
       .bg(t.selected)
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
-      .on_click((_e, cx) => onClick(cx));
+      .on_click((_e, cx) => onClick(cx))
+      .child(div().text_size(11.5).text_color(t.foreground).child(label));
   }
 
   followLink(url, cx) {
