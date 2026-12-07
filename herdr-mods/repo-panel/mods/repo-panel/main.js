@@ -585,7 +585,9 @@ export default class RepoPanel extends View {
         );
         if (r.code !== 0) throw new Error((r.stderr || r.stdout || "mmdc failed").trim().split("\n").pop());
       }
-      this.diagramSize[name] = viewBoxOf(await readTextFile(`${dir}/${name}.svg`));
+      const box = viewBoxOf(await readTextFile(`${dir}/${name}.svg`));
+      const shown = await this.fitted(name, box.w);
+      this.diagramSize[name] = { file: shown.file, w: shown.w, h: shown.h };
       this.diagrams[id] = `done:${name}`;
     } catch (e) {
       this.diagrams[id] = `error:${String(e)}`;
@@ -699,7 +701,7 @@ export default class RepoPanel extends View {
         .border_color(t.border)
         .child(child);
     if (state.startsWith("done:")) {
-      const box = this.diagramSize[state.slice(5)] ?? { w: 320, h: 200 };
+      const shown = this.diagramSize[state.slice(5)] ?? { file: `${state.slice(5)}-320`, w: 320, h: 200 };
       return h_flex()
         .id(`repo-panel-diagram-open-${id}`)
         .w_full()
@@ -712,7 +714,7 @@ export default class RepoPanel extends View {
         .tooltip("左右滚动查看，点击在独立窗口中打开")
         .hover((s) => s.border_color(t.muted))
         .on_click(() => this.openDiagram(state.slice(5)))
-        .child(image(`${DIAGRAM_DIR}/${state.slice(5)}.svg`).w(box.w).h(box.h).flex_none().m(8));
+        .child(image(`${DIAGRAM_DIR}/${shown.file}.svg`).w(shown.w).h(shown.h).flex_none().m(8));
     }
     if (state === "rendering") return frame(div().text_size(12).text_color(t.dim).child("渲染中…"));
     if (state.startsWith("error:"))
