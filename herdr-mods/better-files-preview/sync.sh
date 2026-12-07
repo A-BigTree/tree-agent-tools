@@ -3,10 +3,10 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app_home="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
-mod_name="repo-panel"
+mod_name="better-files-preview"
 source="$here/mods/$mod_name"
 target="$app_home/mods/$mod_name"
-cache="$app_home/cache/repo-panel"
+cache="$app_home/cache/better-files-preview"
 
 active_layout() {
   node -e 'try { process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).layout ?? "main") } catch { process.stdout.write("main") }' "$app_home/shared.json"
@@ -22,7 +22,7 @@ if [[ "${1:-}" == "--uninstall" ]]; then
     cp "$backup" "$app_home/layouts/$name.json"
     echo "Restored layout '$name'"
   done
-  for generated in "$app_home/layouts/"*" + Repo-Panel.json"; do
+  for generated in "$app_home/layouts/"*" + Better Files Preview.json"; do
     [[ -f "$generated" ]] || continue
     name="$(basename "$generated" .json)"
     rm "$generated"
@@ -54,7 +54,7 @@ if [[ ! -f "$source_layout" ]] || ! grep -q '"panel-body"' "$source_layout"; the
 fi
 
 if grep -q "\"layout:$current\"" "$app_home/installed.json" 2>/dev/null; then
-  name="$current + Repo-Panel"
+  name="$current + Better Files Preview"
   node "$here/tools/build-layout.mjs" "$source_layout" "$app_home/layouts/$name.json"
   echo "Built layout '$name': Herdr replaces '$current' at start, so the side panel change lives in a copy"
 else
@@ -63,15 +63,15 @@ else
     cp "$source_layout" "$backup"
     echo "Saved the original '$current' layout; --uninstall restores it"
   fi
-  node "$here/tools/build-layout.mjs" "$source_layout" "$source_layout.repo-panel.tmp"
-  mv "$source_layout.repo-panel.tmp" "$source_layout"
+  node "$here/tools/build-layout.mjs" "$source_layout" "$source_layout.better-files-preview.tmp"
+  mv "$source_layout.better-files-preview.tmp" "$source_layout"
   name="$current"
   echo "Updated the side panel of layout '$current'"
 fi
 
 echo "Installed $mod_name in $target"
 echo
-echo "The Files and Changes buttons now open the repo panel."
+echo "The Files and Changes buttons now open the Better Files Preview."
 
 if [[ "${1:-}" == "--use" && "$name" != "$(active_layout)" ]]; then
   herdr-app do layout.switch "{\"name\":\"$name\"}"

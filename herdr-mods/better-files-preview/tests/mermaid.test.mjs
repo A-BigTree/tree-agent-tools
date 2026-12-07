@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diagramId, splitMermaid } from "../mods/repo-panel/lib/mermaid.js";
+import { diagramId, splitMermaid } from "../mods/better-files-preview/lib/mermaid.js";
 
 const text = (value) => ({ kind: "text", text: value });
 const diagram = (code) => ({ kind: "mermaid", code });

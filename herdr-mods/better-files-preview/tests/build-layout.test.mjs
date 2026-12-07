@@ -14,10 +14,10 @@ const layout = () => ({
   ],
 });
 
-test("the panel blocks point at the repo panel", () => {
+test("the panel blocks point at the Better Files Preview", () => {
   const body = buildLayout(layout()).children[1].children[0];
-  assert.deepEqual(body.children[0].content, { mod: "repo-panel", props: { tab: "files" } });
-  assert.deepEqual(body.children[1].content, { mod: "repo-panel", props: { tab: "changes" } });
+  assert.deepEqual(body.children[0].content, { mod: "better-files-preview", props: { tab: "files" } });
+  assert.deepEqual(body.children[1].content, { mod: "better-files-preview", props: { tab: "changes" } });
 });
 
 test("everything else is kept as it was", () => {

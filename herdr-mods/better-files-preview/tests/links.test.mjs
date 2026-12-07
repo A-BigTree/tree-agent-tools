@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveLink } from "../mods/repo-panel/lib/links.js";
-import { locate, locationKey } from "../mods/repo-panel/lib/location.js";
+import { resolveLink } from "../mods/better-files-preview/lib/links.js";
+import { locate, locationKey } from "../mods/better-files-preview/lib/location.js";
 
 test("web and in-page links are not files", () => {
   assert.deepEqual(resolveLink("https://example.com/a", "docs/x.md"), { kind: "web" });

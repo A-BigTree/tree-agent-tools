@@ -2,13 +2,15 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
+> 2026-12-07 修订：mod 最终定名为 `better-files-preview`（原 `repo-panel`），包目录为 `herdr-mods/better-files-preview/`，设计文档为 `2026-12-07-better-files-preview-design.md`。下文中的 `repo-panel` 均指该 mod 的旧名。
+
 **Goal:** 新建独立 Herdr mod `repo-panel`：右侧面板里浏览当前目录、以目录树查看当前分支相对基线的全部变更、Markdown 渲染预览与 Diff。
 
 **Architecture:** `lib/` 下四个无依赖的纯函数模块（git 输出解析、目录树、链接解析、定位）用 `node --test` 覆盖；`main.js` 只做 IO 与渲染。`tools/build-layout.mjs` 把任意源 layout 的 `panel-body` 下 `files` / `changes` 两个 block 指向新 mod，由 `sync.sh` 在安装时生成 `Repo-Panel.json`。`multi-repo-sidebar` 包不改动。
 
 **Tech Stack:** Herdr mod API（`herdr` 模块：`exec`、`readTextFile`、`watchFolder`、`shared`、`openOverlay`）、`gpui-kit` / `gpui-base`（`TextView.markdown`、`Editor`、`v_virtual_list`、`Scrollbar`）、Node.js `node --test`、Bash。
 
-设计文档：`docs/plans/2026-12-07-repo-panel-design.md`。工作目录：`/Users/wangshuxin05/Desktop/study/github/tree-agent-tools`，分支 `feat/repo-panel`。下文路径均相对 `herdr-mods/repo-panel/`，除非写了完整路径。
+设计文档：`docs/plans/2026-12-07-better-files-preview-design.md`。工作目录：`/Users/wangshuxin05/Desktop/study/github/tree-agent-tools`，分支 `feat/repo-panel`。下文路径均相对 `herdr-mods/repo-panel/`，除非写了完整路径。
 
 **与设计文档的一处偏差**：Files 视图点击任意文件默认进入「预览」（源码），Changes 视图里 `.md` 默认「预览」、其他默认「Diff」。设计稿写的是「其他默认 Diff」，但 Files 视图里干净文件没有 diff，默认预览才有内容。
 
@@ -1828,7 +1830,7 @@ Expected: `check passed`；生成的 layout 基于 `Multi-Repo-Sidebar`；`herdr
 在 Herdr 里聚焦一个本仓库的终端，然后：
 
 1. 顶部 **Files** 按钮打开文件树：目录可展开/折叠，文件夹在前；`README.md` 等未提交改动的文件名后带标记。
-2. 点击 `docs/plans/2026-12-07-repo-panel-design.md` → 渲染后的 Markdown，标题、列表、代码块有样式；点击文中的相对链接打开对应文件；`←` 返回。
+2. 点击 `docs/plans/2026-12-07-better-files-preview-design.md` → 渲染后的 Markdown，标题、列表、代码块有样式；点击文中的相对链接打开对应文件；`←` 返回。
 3. 点击 `lib/tree.js` → 只读源码带语法配色；切到 **Diff** 显示相对 `HEAD` 的改动或「没有未提交的改动」。
 4. 顶部 **Changes** 按钮打开变更树：显示 `feat/repo-panel` 相对 `master` 的全部文件，包括已提交的设计文档和未提交的新包文件；目录带文件数；每个文件有 `+N −N`；未提交的文件行尾有小圆点。
 5. 基线标签显示 `master`（本分支没有 upstream）；点击它，在弹窗里选 `feat/multi-repo-sidebar-agents-tab`，变更列表随之变化；选「自动检测」恢复。

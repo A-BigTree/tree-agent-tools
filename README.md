@@ -41,21 +41,21 @@ herdr-app do layout.switch '{"name":"Multi-Repo-Sidebar"}'
 
 注意：该 mod 会通过 `exec("git")` 读取仓库状态，并用 `watchFolder` 监听本地仓库目录；不发起网络请求。详见 `RECIPE.md` 的 **Watch out**。
 
-### Repo Panel
+### Better Files Preview
 
 替换 Herdr 右侧面板内置的 Files 和 Changes。Files 以文件树浏览当前终端所在目录，并标出有未提交改动的文件；Changes 以目录树展示当前分支相对基线的全部变更文件（含已提交和未提交），每个文件显示状态和 `+N −N`；点击文件可预览，Markdown 会渲染显示，其他文件显示只读源码，并可切换查看 Diff。对比基线自动检测（与 `origin/HEAD`、`main`、`master` 等主干分支的公共祖先），也可以手动指定。
 
-- 源码和分享包：`herdr-mods/repo-panel/`
-- 构建说明：`herdr-mods/repo-panel/RECIPE.md`
+- 源码和分享包：`herdr-mods/better-files-preview/`
+- 构建说明：`herdr-mods/better-files-preview/RECIPE.md`
 - 安装：
 
 ```bash
-cd herdr-mods/repo-panel
+cd herdr-mods/better-files-preview
 ./sync.sh              # 安装 mod，并把右侧面板加到当前使用的 layout
 ./sync.sh --uninstall  # 卸载 mod，还原原来的 layout
 ```
 
-`sync.sh` 只修改当前 layout 里右侧面板的 `files` 和 `changes` 两个 block，不新增 layout，设置里不会多出卡片；窗口其余部分（例如左侧的 Multi-Repo Sidebar）保持不变，因此这两个 mod 可以同时使用。详见 `herdr-mods/repo-panel/README.md`。
+`sync.sh` 只修改当前 layout 里右侧面板的 `files` 和 `changes` 两个 block，不新增 layout，设置里不会多出卡片；窗口其余部分（例如左侧的 Multi-Repo Sidebar）保持不变，因此这两个 mod 可以同时使用。详见 `herdr-mods/better-files-preview/README.md`。
 
 ## 仓库结构
 
@@ -68,8 +68,8 @@ herdr-mods/
     preview.png
     sync.sh
     tests/
-  repo-panel/              # Herdr mod 分享包
-    mods/repo-panel/
+  better-files-preview/    # Herdr mod 分享包
+    mods/better-files-preview/
     tools/                 # 安装时生成 layout 的脚本
     RECIPE.md
     sync.sh
@@ -84,9 +84,9 @@ cd herdr-mods/multi-repo-sidebar
 node --test tests/*.test.mjs
 herdr-app check mods/multi-repo-sidebar
 
-cd ../repo-panel
+cd ../better-files-preview
 node --test tests/*.test.mjs
-herdr-app check mods/repo-panel
+herdr-app check mods/better-files-preview
 ```
 
 ## License

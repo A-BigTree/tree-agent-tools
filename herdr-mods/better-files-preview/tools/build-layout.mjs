@@ -19,7 +19,7 @@ export function buildLayout(source) {
   let replaced = 0;
   for (const child of body.children) {
     if (!TABS[child.id]) continue;
-    child.content = { mod: "repo-panel", props: { tab: TABS[child.id] } };
+    child.content = { mod: "better-files-preview", props: { tab: TABS[child.id] } };
     replaced += 1;
   }
   if (!replaced) throw new Error("panel-body has no files or changes block");

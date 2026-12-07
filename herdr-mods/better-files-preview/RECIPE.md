@@ -1,4 +1,4 @@
-# Repo Panel
+# Better Files Preview
 
 A Herdr side-panel mod that replaces the built-in `Files` and `Changes` blocks. `Files` browses the focused terminal's folder as a lazy tree and marks files with uncommitted changes. `Changes` lists every file the current branch changed against its base, committed or not, as a compact directory tree with `+N −N` per file. Clicking a file opens a preview: Markdown renders as rich text, other text opens read-only with syntax colors, and a `预览 | Diff` switch shows the diff.
 
@@ -24,13 +24,13 @@ All colors come from `theme()`: `background`, `border`, `foreground`, `muted`, `
 - Folders load one level at a time: 500 entries per folder, 5,000 in total, folders first. Clicking a folder expands or collapses it.
 - Clicking a file opens its preview. `.md` and `.markdown` files start in `预览`; in the Changes view every other file starts in `Diff`; in the Files view they start in `预览`. Deleted files open in `Diff` because they have no content to preview. The last choice per file extension is remembered for the session.
 - A Markdown preview is split at ` ```mermaid ` fences. The text parts render through `TextView.markdown`; each diagram is its own block. When a Markdown file with diagrams first opens, the mod runs `mmdc --version` once; only when that succeeds does it draw the `渲染` buttons.
-- Rendering writes the diagram to `cache/repo-panel-mermaid/` in Herdr's config folder (`<theme>-<id>.mmd`, `.json`, `.svg`; the id is a hash of the diagram text, so an edited diagram renders again and the theme prefix keeps dark and light output apart) and runs `mmdc -i <name>.mmd -o <name>.svg -b transparent -c <name>.json`. The config turns off `htmlLabels`, because Herdr cannot draw the HTML labels mermaid uses by default, and picks mermaid's `dark` or `default` theme from the Herdr background color. On macOS with Google Chrome installed it also passes `-p puppeteer.json` so `mmdc` uses that browser instead of a downloaded Chromium. A diagram whose SVG already exists shows without running `mmdc`.
+- Rendering writes the diagram to `cache/better-files-preview-mermaid/` in Herdr's config folder (`<theme>-<id>.mmd`, `.json`, `.svg`; the id is a hash of the diagram text, so an edited diagram renders again and the theme prefix keeps dark and light output apart) and runs `mmdc -i <name>.mmd -o <name>.svg -b transparent -c <name>.json`. The config turns off `htmlLabels`, because Herdr cannot draw the HTML labels mermaid uses by default, and picks mermaid's `dark` or `default` theme from the Herdr background color. On macOS with Google Chrome installed it also passes `-p puppeteer.json` so `mmdc` uses that browser instead of a downloaded Chromium. A diagram whose SVG already exists shows without running `mmdc`.
 - `Diff` in the Changes view is `git diff <base> -- <path>`; untracked files show their whole content as added lines. `Diff` in the Files view is against `HEAD`, and a clean file reports `没有未提交的改动`.
 - Files over 1 MiB cannot be read (`readTextFile`'s limit); text over 400,000 characters is truncated; binary files report that there is no text preview.
 
 Base detection, in order:
 
-1. An override saved in `shared("repo-panel.base")`, a map from `[machine, repo root]` to a ref.
+1. An override saved in `shared("better-files-preview.base")`, a map from `[machine, repo root]` to a ref.
 2. The first of `origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`, `develop` that exists: the base is its merge-base with `HEAD`, the commit the branch forked from, so committed and pushed changes count.
 3. The empty tree, which lists the whole repository as added.
 
@@ -45,7 +45,7 @@ The tree keeps only the folders on the way to a changed file. Folders start expa
 ## Built from
 
 ```text
-mods/repo-panel/
+mods/better-files-preview/
   mod.json
   main.js
   lib/git-changes.js
@@ -61,7 +61,7 @@ tools/build-layout.mjs
 `mod.json`:
 
 ```json
-{ "version": "0.1.0", "place": "none", "title": "Repo Panel" }
+{ "version": "0.1.0", "place": "none", "title": "Better Files Preview" }
 ```
 
 ## Install
@@ -69,23 +69,23 @@ tools/build-layout.mjs
 ```sh
 app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 mkdir -p "$app/mods"
-rm -rf "$app/mods/repo-panel"
-cp -R mods/repo-panel "$app/mods/repo-panel"
-herdr-app check "$app/mods/repo-panel"
-cp "$app/layouts/Multi-Repo-Sidebar.json" "$app/cache/repo-panel/layout-Multi-Repo-Sidebar.json"
-node tools/build-layout.mjs "$app/layouts/Multi-Repo-Sidebar.json" "$app/layouts/Multi-Repo-Sidebar.json.repo-panel.tmp"
-mv "$app/layouts/Multi-Repo-Sidebar.json.repo-panel.tmp" "$app/layouts/Multi-Repo-Sidebar.json"
+rm -rf "$app/mods/better-files-preview"
+cp -R mods/better-files-preview "$app/mods/better-files-preview"
+herdr-app check "$app/mods/better-files-preview"
+cp "$app/layouts/Multi-Repo-Sidebar.json" "$app/cache/better-files-preview/layout-Multi-Repo-Sidebar.json"
+node tools/build-layout.mjs "$app/layouts/Multi-Repo-Sidebar.json" "$app/layouts/Multi-Repo-Sidebar.json.better-files-preview.tmp"
+mv "$app/layouts/Multi-Repo-Sidebar.json.better-files-preview.tmp" "$app/layouts/Multi-Repo-Sidebar.json"
 ```
 
-`sync.sh` does the same for the layout named in `shared.json`'s `layout` (`main` when that file is missing or its layout has no `panel-body` stack). It adds no layout of its own: the mod is a side-panel add-on, so the layout in use keeps its name and its card under `Settings → Look → Layout`. The original file is saved under `cache/repo-panel/` and `./sync.sh --uninstall` puts it back and removes the mod.
+`sync.sh` does the same for the layout named in `shared.json`'s `layout` (`main` when that file is missing or its layout has no `panel-body` stack). It adds no layout of its own: the mod is a side-panel add-on, so the layout in use keeps its name and its card under `Settings → Look → Layout`. The original file is saved under `cache/better-files-preview/` and `./sync.sh --uninstall` puts it back and removes the mod.
 
-Herdr replaces its own layouts (the ones listed as `layout:<name>` in `installed.json`: `main`, `terminals`, `win98`) at every start, so an edit to one of them would not survive. When the active layout is one of those, `sync.sh` writes the result to a new file, `<name> + Repo-Panel`, and `--uninstall` removes it again.
+Herdr replaces its own layouts (the ones listed as `layout:<name>` in `installed.json`: `main`, `terminals`, `win98`) at every start, so an edit to one of them would not survive. When the active layout is one of those, `sync.sh` writes the result to a new file, `<name> + Better Files Preview`, and `--uninstall` removes it again.
 
 The layout step is needed because Herdr shows one layout at a time and a layout describes the whole window. `tools/build-layout.mjs` returns the source layout with only the `files` and `changes` blocks under `panel-body` replaced:
 
 ```json
-{ "mod": "repo-panel", "props": { "tab": "files" } }
-{ "mod": "repo-panel", "props": { "tab": "changes" } }
+{ "mod": "better-files-preview", "props": { "tab": "files" } }
+{ "mod": "better-files-preview", "props": { "tab": "changes" } }
 ```
 
 The built-in `tabs` mod finds the panel by the ids `panel` and `panel-body` and draws a `Files` and a `Changes` button for the block ids `files` and `changes`, so the mod keeps those ids and needs no change to any shipped mod.
@@ -125,15 +125,15 @@ No `keys.json`: this mod defines no shortcuts.
 
 - **This mod runs programs and reads outside its own folder.** It calls `exec("git", ...)` in the focused folder's repository and watches the repository root with `watchFolder`. Every git call is read-only and starts with `--no-optional-locks`, so it never creates `.git/index.lock`.
 - Web links in a Markdown preview are opened with the system's `open`, `xdg-open` or `cmd /c start`. Only `http`, `https` and `mailto` URLs are passed to it; links that would leave the repository are ignored.
-- **Rendering a diagram runs `mmdc`**, a program from outside this mod, and it starts a headless browser. This only happens after a click on `渲染`, and only when `mmdc` is installed. The rendered files stay in `cache/repo-panel-mermaid/` under Herdr's config folder until removed by hand.
+- **Rendering a diagram runs `mmdc`**, a program from outside this mod, and it starts a headless browser. This only happens after a click on `渲染`, and only when `mmdc` is installed. The rendered files stay in `cache/better-files-preview-mermaid/` under Herdr's config folder until removed by hand.
 - `sync.sh` edits the layout that was active at install time. Reinstalling another mod's layout afterwards (for example `multi-repo-sidebar`'s `sync.sh`, which copies its own layout file) brings back Herdr's built-in side panel; run this `sync.sh` again afterwards.
-- The icon paths contain `mods/repo-panel/`; renaming the folder requires changing `icon()` in `main.js`.
+- The icon paths contain `mods/better-files-preview/`; renaming the folder requires changing `icon()` in `main.js`.
 - The panel is not resizable in the shipped layouts; long names are truncated.
 - The preview of a file that changes on disk does not reload by itself; open it again to see the new content.
 
 ## Done when
 
-1. `herdr-app check mods/repo-panel` prints `check passed`.
+1. `herdr-app check mods/better-files-preview` prints `check passed`.
 2. The `Files` button shows the focused folder's tree; folders expand and collapse; files with uncommitted changes carry a mark.
 3. Clicking a `.md` file shows rendered Markdown; clicking a relative link in it opens that file; `←` returns to the tree.
 4. The `Changes` button shows every file changed on the branch against its base, including committed files, as a tree with per-file `+N −N` and a dot on files with uncommitted edits.

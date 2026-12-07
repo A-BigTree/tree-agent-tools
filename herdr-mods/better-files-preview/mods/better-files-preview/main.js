@@ -42,15 +42,15 @@ import { locate, locationKey } from "./lib/location.js";
 import { diagramId, splitMermaid } from "./lib/mermaid.js";
 import { buildTree, treeRows } from "./lib/tree.js";
 
-const BASE_KEY = "repo-panel.base";
-const MMDC_KEY = "repo-panel.mmdc";
+const BASE_KEY = "better-files-preview.base";
+const MMDC_KEY = "better-files-preview.mmdc";
 const PER_FOLDER = 500;
 const TOTAL = 5000;
 const TEXT_CAP = 400000;
 const DIFF_LINES = 1500;
 const DIFF_WIDTH = 4000;
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
-const DIAGRAM_DIR = "cache/repo-panel-mermaid";
+const DIAGRAM_DIR = "cache/better-files-preview-mermaid";
 const DIAGRAM_CONFIG = {
   dark: { htmlLabels: false, theme: "dark", darkMode: true },
   light: { htmlLabels: false, theme: "default" },
@@ -65,7 +65,7 @@ const rowHeight = (size) => Math.ceil(size * 1.8);
 const charWidth = (size) => size * 0.64;
 
 function icon(name, size, color) {
-  return svg(`mods/repo-panel/icons/${name}.svg`).size(size).flex_none().text_color(color);
+  return svg(`mods/better-files-preview/icons/${name}.svg`).size(size).flex_none().text_color(color);
 }
 
 function statusColor(status, t) {
@@ -600,9 +600,9 @@ export default class RepoPanel extends View {
     const width = Math.max(480, Math.min(box.w, 1800, (1100 * box.w) / box.h));
     const height = Math.max(360, (width * box.h) / box.w);
     openOverlay({
-      mod: "repo-panel",
+      mod: "better-files-preview",
       kind: "window",
-      key: `repo-panel-diagram-${name}`,
+      key: `better-files-preview-diagram-${name}`,
       width: Math.round(width + 32),
       height: Math.round(height + 68),
       props: { panel: "diagram", name, maxWidth: Math.round(width) },
@@ -622,7 +622,7 @@ export default class RepoPanel extends View {
   diagramWindow(t) {
     const d = this.diagram;
     return v_flex()
-      .id("repo-panel-diagram-window")
+      .id("better-files-preview-diagram-window")
       .size_full()
       .min_h(0)
       .bg(t.background)
@@ -640,7 +640,7 @@ export default class RepoPanel extends View {
           .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child("mermaid 图表 · 拖动标题栏移动窗口"))
           .child(
             div()
-              .id("repo-panel-diagram-close")
+              .id("better-files-preview-diagram-close")
               .size(20)
               .flex()
               .items_center()
@@ -692,7 +692,7 @@ export default class RepoPanel extends View {
     if (state.startsWith("done:")) {
       const shown = this.diagramSize[state.slice(5)] ?? { file: `${state.slice(5)}-320`, w: 320, h: 200 };
       return h_flex()
-        .id(`repo-panel-diagram-open-${id}`)
+        .id(`better-files-preview-diagram-open-${id}`)
         .w_full()
         .h(shown.h + 16)
         .flex_none()
@@ -715,7 +715,7 @@ export default class RepoPanel extends View {
           .gap(8)
           .items_center()
           .child(div().flex_1().min_w(0).text_size(12).text_color(t.ansi1).child(state.slice(6)))
-          .child(this.action(`repo-panel-diagram-retry-${id}`, "重试", (cx) => this.renderDiagram(segment.code, cx))),
+          .child(this.action(`better-files-preview-diagram-retry-${id}`, "重试", (cx) => this.renderDiagram(segment.code, cx))),
       );
     return frame(
       h_flex()
@@ -724,7 +724,7 @@ export default class RepoPanel extends View {
         .gap(8)
         .items_center()
         .child(div().flex_1().min_w(0).text_size(12).text_color(t.dim).child("mermaid 图表"))
-        .child(this.action(`repo-panel-diagram-render-${id}`, "渲染", (cx) => this.renderDiagram(segment.code, cx))),
+        .child(this.action(`better-files-preview-diagram-render-${id}`, "渲染", (cx) => this.renderDiagram(segment.code, cx))),
     );
   }
 
@@ -753,7 +753,7 @@ export default class RepoPanel extends View {
 
   pickBase() {
     openOverlay({
-      mod: "repo-panel",
+      mod: "better-files-preview",
       kind: "popup",
       width: 260,
       height: 320,
@@ -795,7 +795,7 @@ export default class RepoPanel extends View {
       const mark = this.marks.get(path);
       out.push(
         h_flex()
-          .id(`repo-panel-file-${path}`)
+          .id(`better-files-preview-file-${path}`)
           .h(26)
           .flex_none()
           .pl(8 + depth * 14)
@@ -821,7 +821,7 @@ export default class RepoPanel extends View {
   filesTree(t) {
     const empty = !this.entries.get("")?.length;
     return v_flex()
-      .id("repo-panel-tree")
+      .id("better-files-preview-tree")
       .flex_1()
       .min_h(0)
       .overflow_y_scrollbar()
@@ -843,7 +843,7 @@ export default class RepoPanel extends View {
     const n = row.node;
     const pending = !n.dir && this.marks.has(n.path);
     return h_flex()
-      .id(`repo-panel-change-${n.path}`)
+      .id(`better-files-preview-change-${n.path}`)
       .h(26)
       .flex_none()
       .pl(8 + row.depth * 14)
@@ -897,7 +897,7 @@ export default class RepoPanel extends View {
             : ""
           : "不是 git 仓库";
     return v_flex()
-      .id("repo-panel-changes")
+      .id("better-files-preview-changes")
       .flex_1()
       .min_h(0)
       .overflow_y_scrollbar()
@@ -928,7 +928,7 @@ export default class RepoPanel extends View {
         el
           .child(
             div()
-              .id("repo-panel-base-chip")
+              .id("better-files-preview-base-chip")
               .flex_1()
               .min_w(0)
               .truncate()
@@ -962,7 +962,7 @@ export default class RepoPanel extends View {
     const p = this.preview;
     const seg = (mode, label) =>
       div()
-        .id(`repo-panel-mode-${mode}`)
+        .id(`better-files-preview-mode-${mode}`)
         .h(22)
         .px(8)
         .flex()
@@ -984,7 +984,7 @@ export default class RepoPanel extends View {
       .border_color(t.border)
       .child(
         div()
-          .id("repo-panel-back")
+          .id("better-files-preview-back")
           .w(20)
           .cursor_pointer()
           .text_color(t.muted)
@@ -1028,7 +1028,7 @@ export default class RepoPanel extends View {
       if (p.text !== null) {
         const segments = this.mmdc ? p.segments : [{ kind: "text", text: p.text }];
         return v_flex()
-          .id("repo-panel-markdown")
+          .id("better-files-preview-markdown")
           .flex_1()
           .min_h(0)
           .overflow_y_scrollbar()
@@ -1038,7 +1038,7 @@ export default class RepoPanel extends View {
             segments.map((segment, index) =>
               segment.kind === "text"
                 ? div().w_full().flex_none().child(
-                    TextView.markdown(`repo-panel-md-${index}-${p.path}`, segment.text)
+                    TextView.markdown(`better-files-preview-md-${index}-${p.path}`, segment.text)
                       .selectable(true)
                       .on_link_click((url, cx) => this.followLink(url, cx)),
                   )
@@ -1059,7 +1059,7 @@ export default class RepoPanel extends View {
       .text_size(size)
       .child(
         div()
-          .id("repo-panel-diff-x")
+          .id("better-files-preview-diff-x")
           .size_full()
           .overflow_x_scrollbar()
           .child(
@@ -1069,7 +1069,7 @@ export default class RepoPanel extends View {
               .h_full()
               .child(
                 v_virtual_list(
-                  "repo-panel-diff",
+                  "better-files-preview-diff",
                   p.rows.length,
                   rowHeight(size),
                   (i) => String(i),
@@ -1078,7 +1078,7 @@ export default class RepoPanel extends View {
               ),
           ),
       )
-      .child(Scrollbar.vertical("repo-panel-diff").viewport_from_layout().absolute().inset_0());
+      .child(Scrollbar.vertical("better-files-preview-diff").viewport_from_layout().absolute().inset_0());
   }
 
   basePicker(t) {
@@ -1097,21 +1097,21 @@ export default class RepoPanel extends View {
         .child(div().flex_1().min_w(0).truncate().child(label))
         .when(label === (current ?? "自动检测"), (el) => el.child(div().text_color(t.accent).child("✓")));
     return v_flex()
-      .id("repo-panel-base")
+      .id("better-files-preview-base")
       .size_full()
       .p(6)
       .bg(t.popover)
       .text_color(t.foreground)
       .text_size(12.5)
       .child(div().px(8).pt(4).pb(6).text_size(11).text_color(t.dim).child("对比基线"))
-      .child(item("repo-panel-base-auto", "自动检测", () => this.chooseBase(null)))
+      .child(item("better-files-preview-base-auto", "自动检测", () => this.chooseBase(null)))
       .child(
         v_flex()
-          .id("repo-panel-base-list")
+          .id("better-files-preview-base-list")
           .flex_1()
           .min_h(0)
           .overflow_y_scrollbar()
-          .children(this.basePick.refs.map((ref) => item(`repo-panel-base-${ref}`, ref, () => this.chooseBase(ref)))),
+          .children(this.basePick.refs.map((ref) => item(`better-files-preview-base-${ref}`, ref, () => this.chooseBase(ref)))),
       )
       .when(Boolean(this.basePick.error), (el) =>
         el.child(div().px(8).pt(4).text_size(11).text_color(t.ansi1).child(this.basePick.error)),
@@ -1130,7 +1130,7 @@ export default class RepoPanel extends View {
         ? [this.panelHeader(t), this.changesTree(t)]
         : [this.panelHeader(t), this.filesTree(t)];
     return v_flex()
-      .id(`repo-panel-${this.tab}`)
+      .id(`better-files-preview-${this.tab}`)
       .size_full()
       .min_h(0)
       .rounded(10)

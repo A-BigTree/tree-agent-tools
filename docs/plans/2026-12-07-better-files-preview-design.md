@@ -1,8 +1,8 @@
-# Repo Panel 设计
+# Better Files Preview 设计
 
 日期：2026-12-07
 状态：已确认，待实现
-分支：`feat/repo-panel`（从 `master` 切出）
+分支：`feat/better-files-preview`（从 `master` 切出）
 
 ## 背景
 
@@ -12,11 +12,11 @@ Herdr 默认 layout 的右侧 panel 里有两个内置 mod：`files`（当前目
 - `changes` 的文件列表是平铺的，没有目录树。
 - `files` 的预览只是带语法高亮的源码，`.md` 文件没有渲染效果。
 
-目标是一个独立的新 mod `repo-panel`，替换右侧 panel 的这两个块：文件浏览、当前分支相对基线的全部变更（已提交 + 未提交）以目录树展示、Markdown 渲染预览、Diff 查看。
+目标是一个独立的新 mod `better-files-preview`，替换右侧 panel 的这两个块：文件浏览、当前分支相对基线的全部变更（已提交 + 未提交）以目录树展示、Markdown 渲染预览、Diff 查看。
 
 ## 目标
 
-- 新建独立分享包 `herdr-mods/repo-panel/`，包含 mod `repo-panel`，零依赖，可单独安装。
+- 新建独立分享包 `herdr-mods/better-files-preview/`，包含 mod `better-files-preview`，零依赖，可单独安装。
 - `multi-repo-sidebar` 包不改动一行；两个 mod 各管一侧，互不引用。
 - Files 视图：跟随聚焦终端目录的懒加载文件树，未提交文件带 `A` / `M` / `D` 标记。
 - Changes 视图：当前分支相对基线的全部变更文件，紧凑目录树，每行显示状态、`+N −N` 和「未提交」小圆点。
@@ -33,9 +33,9 @@ Herdr 默认 layout 的右侧 panel 里有两个内置 mod：`files`（当前目
 ## 包结构与挂载
 
 ```text
-herdr-mods/repo-panel/
-  mods/repo-panel/
-    mod.json          # { "version": "0.1.0", "place": "none", "title": "Repo Panel" }
+herdr-mods/better-files-preview/
+  mods/better-files-preview/
+    mod.json          # { "version": "0.1.0", "place": "none", "title": "Better Files Preview" }
     main.js           # View：files / changes 两个视图 + 预览页
     lib/
       git-changes.js  # 纯逻辑：基线候选、--name-status -z / --numstat -z 解析、未跟踪合并、状态优先级
@@ -53,18 +53,18 @@ herdr-mods/repo-panel/
 
 Herdr 同一时刻只显示一个 layout，而 layout 是整窗配置，所以新 mod 需要一个 layout 把它放到右侧 panel。Herdr 默认的 `main.json` 与 `Multi-Repo-Sidebar.json` 的右侧结构相同：`panel` → `panel-body`（stack）→ `files` / `changes` 两个 block。内置 `tabs` mod 按 id `panel` / `panel-body` 找节点，并硬编码渲染 Files / Changes 两个按钮，`shared("workspace.panels")` 默认 `["files","changes"]`。
 
-挂载方式（2026-12-07 修订）：初版安装时生成一份新的整窗 layout `Repo-Panel.json`，结果设置里多出一张与 mod 同名的卡片，看起来像一个带左侧栏的新 layout，与「新 mod 只管右侧面板」的定位不符。现在改为：
+挂载方式（2026-12-07 修订）：初版安装时生成一份新的整窗 layout `Better Files Preview.json`，结果设置里多出一张与 mod 同名的卡片，看起来像一个带左侧栏的新 layout，与「新 mod 只管右侧面板」的定位不符。现在改为：
 
-- `sync.sh` 读取 `shared.json` 里当前的 layout 名。个人 layout：先把原文件备份到 `cache/repo-panel/`，再用 `tools/build-layout.mjs` 就地把 `panel-body` 下 `files` / `changes` 两个 block 的 content 替换为下面的内容，不新增 layout。
-- 内置 layout（`installed.json` 中登记为 `layout:<名字>`，Herdr 每次启动都会还原）：另存为 `<名字> + Repo-Panel.json`。
+- `sync.sh` 读取 `shared.json` 里当前的 layout 名。个人 layout：先把原文件备份到 `cache/better-files-preview/`，再用 `tools/build-layout.mjs` 就地把 `panel-body` 下 `files` / `changes` 两个 block 的 content 替换为下面的内容，不新增 layout。
+- 内置 layout（`installed.json` 中登记为 `layout:<名字>`，Herdr 每次启动都会还原）：另存为 `<名字> + Better Files Preview.json`。
 - `./sync.sh --uninstall` 删除 mod、还原备份的 layout 和生成的副本。
 
 ```json
-{ "mod": "repo-panel", "props": { "tab": "files" } }
-{ "mod": "repo-panel", "props": { "tab": "changes" } }
+{ "mod": "better-files-preview", "props": { "tab": "files" } }
+{ "mod": "better-files-preview", "props": { "tab": "changes" } }
 ```
 
-个人 layout 就地写回原文件；内置 layout 写到 `$HERDR_APP_HOME/layouts/<名字> + Repo-Panel.json`。
+个人 layout 就地写回原文件；内置 layout 写到 `$HERDR_APP_HOME/layouts/<名字> + Better Files Preview.json`。
 
 - 用了 `multi-repo-sidebar` 的人：生成的 layout 左侧仍是 `multi-repo-sidebar`。
 - 没用的人：生成的 layout 左侧仍是 Herdr 默认的 `spaces` + `agents`。
@@ -79,7 +79,7 @@ Herdr 同一时刻只显示一个 layout，而 layout 是整窗配置，所以�
 
 1. 依次尝试 `origin/HEAD`、`origin/main`、`origin/master`、`main`、`master`、`develop`，第一个存在的 ref 取 `merge-base`，即分支从主干分叉的提交；已提交、已 push 的变更都算在本分支内。
 2. 都没有 → 与空树比较，整个仓库显示为新增。
-3. 手动切换：头部点击基线名，弹出 `git for-each-ref refs/heads refs/remotes` 的分支列表；选择记在 `shared("repo-panel.base")`（按仓库根路径索引的 map），选「自动」删除该条目。
+3. 手动切换：头部点击基线名，弹出 `git for-each-ref refs/heads refs/remotes` 的分支列表；选择记在 `shared("better-files-preview.base")`（按仓库根路径索引的 map），选「自动」删除该条目。
 
 修订（2026-12-07）：初稿把分支自身 upstream 的 merge-base 排在第一位。这是错的：分支与它自己的远程副本的公共祖先只反映「推送到哪了」，分支全部推送后基线就是 `HEAD`，已提交的变更全部消失。所以不使用 upstream。
 
@@ -150,11 +150,11 @@ git … status --porcelain=v1 -z --untracked-files=all --no-renames
 - `tests/tree.test.mjs`：紧凑树构建、目录聚合、折叠过滤、排序。
 - `tests/links.test.mjs`：相对链接解析、越界路径拒绝、`http(s)` 放行。
 - `tests/build-layout.test.mjs`：替换两个 block、缺少 `panel-body` 时报错、其他节点原样保留。
-- `herdr-app check mods/repo-panel` 输出 `check passed`。
+- `herdr-app check mods/better-files-preview` 输出 `check passed`。
 - 手测：在当前 layout 下按 RECIPE.md 的 Done when 走一遍，包含未安装 `multi-repo-sidebar` 的环境。
 
 ## 改动文件
 
-- `herdr-mods/repo-panel/`（新增，结构见上）
-- `README.md`（新增 Repo Panel 一节与仓库结构说明）
-- `docs/plans/2026-12-07-repo-panel-design.md`（本文）
+- `herdr-mods/better-files-preview/`（新增，结构见上）
+- `README.md`（新增 Better Files Preview 一节与仓库结构说明）
+- `docs/plans/2026-12-07-better-files-preview-design.md`（本文）

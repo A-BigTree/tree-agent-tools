@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildTree, treeRows } from "../mods/repo-panel/lib/tree.js";
+import { buildTree, treeRows } from "../mods/better-files-preview/lib/tree.js";
 
 const file = (path, extra = {}) => ({ path, oldPath: null, status: "M", add: 1, del: 0, binary: false, ...extra });
 const paths = (rows) => rows.map((row) => row.node.path);
