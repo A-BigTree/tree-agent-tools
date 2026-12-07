@@ -84,6 +84,12 @@ function viewBoxOf(svg) {
   return box.w > 0 && box.h > 0 ? box : { w: 320, h: 200 };
 }
 
+function fitSvg(svg, width, height) {
+  const end = svg.indexOf(">");
+  const root = svg.slice(0, end).replace(/\s(?:width|height|style)="[^"]*"/g, "");
+  return `<svg width="${Math.round(width)}" height="${Math.round(height)}"${root.slice(4)}${svg.slice(end)}`;
+}
+
 function displayColumns(text) {
   let columns = text.length;
   for (const glyph of text.match(wideGlyph) ?? []) if (glyph.length === 1) columns += 1;
@@ -147,7 +153,7 @@ async function directory(path, on) {
 export default class RepoPanel extends View {
   init(_props, cx) {
     const panel = props()?.panel;
-    this.tab = panel === "base" ? "base" : props()?.tab === "changes" ? "changes" : "files";
+    this.tab = panel === "base" ? "base" : panel === "diagram" ? "diagram" : props()?.tab === "changes" ? "changes" : "files";
     this.saved = new Map();
     this.entries = new Map();
     this.folders = new Set();
@@ -172,6 +178,7 @@ export default class RepoPanel extends View {
     this.basePick = { root: props()?.root ?? null, on: props()?.on ?? null, refs: [], error: null };
     if (checking()) return;
     if (this.tab === "base") this.loadRefs(cx);
+    else if (this.tab === "diagram") this.loadDiagram(cx);
     else {
       this.refresh(cx);
       cx.timer.every(500, (cx) => this.refreshIfDue(cx));
@@ -579,12 +586,102 @@ export default class RepoPanel extends View {
         );
         if (r.code !== 0) throw new Error((r.stderr || r.stdout || "mmdc failed").trim().split("\n").pop());
       }
-      this.diagramSize[name] = viewBoxOf(await readTextFile(`${dir}/${name}.svg`));
-      this.diagrams[id] = `done:${name}`;
+      const shown = await this.fitted(name, Math.max(80, (this.previewWidth ?? 324) - 20));
+      this.diagramSize[shown.file] = shown;
+      this.diagrams[id] = `done:${shown.file}`;
     } catch (e) {
       this.diagrams[id] = `error:${String(e)}`;
     }
     cx.notify();
+    if (String(this.diagrams[id]).startsWith("done:")) this.openDiagram(name);
+  }
+
+  async fitted(name, maxWidth) {
+    const dir = `${appHome()}/${DIAGRAM_DIR}`;
+    const svg = await readTextFile(`${dir}/${name}.svg`);
+    if (svg === null) throw new Error("图表文件不存在");
+    const box = viewBoxOf(svg);
+    const width = Math.max(80, Math.min(box.w, maxWidth));
+    const height = Math.max(24, (width * box.h) / box.w);
+    const file = `${name}-${Math.round(width)}`;
+    await writeTextFile(`${dir}/${file}.svg`, fitSvg(svg, width, height), await readTextFile(`${dir}/${file}.svg`));
+    return { file, w: width, h: height };
+  }
+
+  openDiagram(name) {
+    openOverlay({
+      mod: "repo-panel",
+      kind: "window",
+      key: `repo-panel-diagram-${name}`,
+      width: 1040,
+      height: 760,
+      props: { panel: "diagram", name },
+    });
+  }
+
+  async loadDiagram(cx) {
+    try {
+      const name = String(props()?.name ?? "");
+      const box = viewBoxOf(await readTextFile(`${appHome()}/${DIAGRAM_DIR}/${name}.svg`));
+      this.diagram = await this.fitted(name, Math.min(1000, (640 * box.w) / box.h));
+    } catch (e) {
+      this.diagram = { error: String(e) };
+    }
+    cx.notify();
+  }
+
+  diagramWindow(t) {
+    const d = this.diagram;
+    return v_flex()
+      .id("repo-panel-diagram-window")
+      .size_full()
+      .min_h(0)
+      .bg(t.background)
+      .text_color(t.foreground)
+      .text_size(13)
+      .child(
+        h_flex()
+          .h(36)
+          .flex_none()
+          .px(12)
+          .gap(8)
+          .items_center()
+          .border_b(1)
+          .border_color(t.border)
+          .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child("mermaid 图表 · 拖动标题栏移动窗口"))
+          .child(
+            div()
+              .id("repo-panel-diagram-close")
+              .size(20)
+              .flex()
+              .items_center()
+              .justify_center()
+              .rounded(4)
+              .text_size(14)
+              .text_color(t.dim)
+              .cursor_pointer()
+              .hover((s) => s.bg(t.hover))
+              .on_click(() => {
+                const id = props()?.overlay;
+                if (id) closeOverlay(id);
+              })
+              .child("×"),
+          ),
+      )
+      .child(
+        h_flex()
+          .flex_1()
+          .min_h(0)
+          .w_full()
+          .p(12)
+          .justify_center()
+          .items_start()
+          .overflow_x_scrollbar()
+          .overflow_y_scrollbar()
+          .when(!d, (el) => el.child(div().p(12).text_color(t.dim).child("加载中…")))
+          .when(Boolean(d?.error), (el) => el.child(div().p(12).text_color(t.ansi1).child(d.error)))
+          .when(Boolean(d?.file), (el) => el.child(image(`${DIAGRAM_DIR}/${d.file}.svg`).w(d.w).h(d.h).flex_none())),
+      );
   }
 
   diagramBlock(segment, t) {
@@ -604,10 +701,9 @@ export default class RepoPanel extends View {
         .border_color(t.border)
         .child(child);
     if (state.startsWith("done:")) {
-      const box = this.diagramSize[state.slice(5)] ?? { w: 320, h: 200 };
-      const width = Math.max(80, Math.min(box.w, (this.previewWidth ?? 324) - 20));
-      const height = Math.max(24, (width * box.h) / box.w);
+      const shown = this.diagramSize[state.slice(5)] ?? { w: 320, h: 200 };
       return h_flex()
+        .id(`repo-panel-diagram-open-${id}`)
         .w_full()
         .flex_none()
         .p(8)
@@ -615,7 +711,11 @@ export default class RepoPanel extends View {
         .rounded(8)
         .border_1()
         .border_color(t.border)
-        .child(image(`${DIAGRAM_DIR}/${state.slice(5)}.svg`).w(width).h(height).flex_none());
+        .cursor_pointer()
+        .tooltip("点击在独立窗口中查看")
+        .hover((s) => s.bg(t.hover))
+        .on_click(() => this.openDiagram(state.slice(5).replace(/-\d+$/, "")))
+        .child(image(`${DIAGRAM_DIR}/${state.slice(5)}.svg`).w(shown.w).h(shown.h).flex_none());
     }
     if (state === "rendering") return frame(div().text_size(12).text_color(t.dim).child("渲染中…"));
     if (state.startsWith("error:"))
@@ -1047,6 +1147,7 @@ export default class RepoPanel extends View {
   render(cx) {
     const t = theme();
     if (this.tab === "base") return this.basePicker(t);
+    if (this.tab === "diagram") return this.diagramWindow(t);
     if (locationKey(this.location()) !== this.context?.key) this.refresh(cx);
     else this.refreshIfDue(cx);
     const body = this.preview
