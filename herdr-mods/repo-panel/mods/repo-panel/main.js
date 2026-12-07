@@ -609,21 +609,23 @@ export default class RepoPanel extends View {
   }
 
   openDiagram(name) {
+    const box = this.diagramSize[name] ?? { w: 800, h: 500 };
+    const width = Math.max(480, Math.min(box.w, 1800, (1100 * box.w) / box.h));
+    const height = Math.max(360, (width * box.h) / box.w);
     openOverlay({
       mod: "repo-panel",
       kind: "window",
       key: `repo-panel-diagram-${name}`,
-      width: 1040,
-      height: 760,
-      props: { panel: "diagram", name },
+      width: Math.round(width + 32),
+      height: Math.round(height + 68),
+      props: { panel: "diagram", name, maxWidth: Math.round(width) },
     });
   }
 
   async loadDiagram(cx) {
     try {
       const name = String(props()?.name ?? "");
-      const box = viewBoxOf(await readTextFile(`${appHome()}/${DIAGRAM_DIR}/${name}.svg`));
-      this.diagram = await this.fitted(name, Math.min(1000, (640 * box.w) / box.h));
+      this.diagram = await this.fitted(name, Math.max(320, Number(props()?.maxWidth) || 1000));
     } catch (e) {
       this.diagram = { error: String(e) };
     }
