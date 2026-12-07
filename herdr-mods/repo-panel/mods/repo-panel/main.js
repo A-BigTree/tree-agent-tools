@@ -153,6 +153,7 @@ export default class RepoPanel extends View {
     this.preview = null;
     this.revealed = null;
     this.mmdc = null;
+    this.mmdcPath = null;
     this.mmdcArgs = null;
     this.diagrams = {};
     this.scroll = ScrollHandle.new();
@@ -482,14 +483,28 @@ export default class RepoPanel extends View {
     this.preview.gutter = Math.max(4, String(Math.max(0, ...rows.map((row) => row.number ?? 0))).length);
   }
 
+  async findMmdc() {
+    if (window()?.platform === "windows") return "mmdc";
+    const direct = await exec("sh", ["-c", "command -v mmdc"]).catch(() => null);
+    const first = (result) => result?.stdout.split("\n").map((line) => line.trim()).find((line) => /(^|\/)mmdc$/.test(line)) ?? null;
+    const found = first(direct);
+    if (found) return found;
+    const shell = (await exec("sh", ["-c", 'printf %s "$SHELL"']).catch(() => null))?.stdout.trim();
+    if (!shell) return null;
+    return first(await exec(shell, ["-ic", "command -v mmdc"], { timeout: 20000 }).catch(() => null));
+  }
+
   async checkMmdc(cx) {
     if (this.mmdc !== null) return;
     try {
-      if ((await exec("mmdc", ["--version"])).code !== 0) return;
-      this.mmdc = true;
-      this.mmdcArgs = await this.puppeteerArgs();
+      const path = await this.findMmdc();
+      this.mmdcPath = path;
+      this.mmdc = Boolean(path) && (await exec(path, ["--version"])).code === 0;
+      if (!this.mmdc) this.mmdcPath = null;
+      if (this.mmdc) this.mmdcArgs = await this.puppeteerArgs();
     } catch {
       this.mmdc = false;
+      this.mmdcPath = null;
     }
     cx.notify();
   }
@@ -517,7 +532,7 @@ export default class RepoPanel extends View {
         await write(`${name}.mmd`, `${code}\n`);
         await write(`${name}.json`, JSON.stringify(DIAGRAM_CONFIG[name.startsWith("dark") ? "dark" : "light"]));
         const r = await exec(
-          "mmdc",
+          this.mmdcPath,
           ["-i", `${name}.mmd`, "-o", `${name}.svg`, "-b", "transparent", "-c", `${name}.json`, ...(this.mmdcArgs ?? [])],
           { cwd: dir, timeout: 60000 },
         );
