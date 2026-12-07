@@ -147,7 +147,7 @@ export default class RepoPanel extends View {
     this.pending = new Set();
     this.marks = new Map();
     this.changes = {};
-    this.folded = new Set();
+    this.expanded = new Set();
     this.modes = {};
     this.opened = null;
     this.preview = null;
@@ -707,7 +707,7 @@ export default class RepoPanel extends View {
       .when(this.opened === n.path, (el) => el.bg(t.selected))
       .hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => (n.dir ? this.fold(n.path, cx) : this.openFile(n.path, n.status === "D" ? "diff" : null, cx)))
-      .when(n.dir, (el) => el.child(icon(this.folded.has(n.path) ? "chevron-right" : "chevron-down", 12, t.dim)))
+      .when(n.dir, (el) => el.child(icon(this.expanded.has(n.path) ? "chevron-down" : "chevron-right", 12, t.dim)))
       .when(!n.dir, (el) => el.child(div().w(12).text_size(11).flex_none().text_color(statusColor(n.status, t)).child(n.status === "?" ? "A" : n.status)))
       .child(icon(n.dir ? "folder" : "file", 14, t.muted))
       .child(div().flex_1().min_w(0).truncate().child(n.oldPath ? `${baseName(n.oldPath)} → ${n.name}` : n.name))
@@ -718,8 +718,8 @@ export default class RepoPanel extends View {
   }
 
   fold(path, cx) {
-    if (this.folded.has(path)) this.folded.delete(path);
-    else this.folded.add(path);
+    if (this.expanded.has(path)) this.expanded.delete(path);
+    else this.expanded.add(path);
     cx.notify();
   }
 
@@ -731,7 +731,17 @@ export default class RepoPanel extends View {
   }
 
   changesTree(t) {
-    const rows = treeRows(buildTree(this.changes.files ?? []), this.folded);
+    const tree = buildTree(this.changes.files ?? []);
+    const collapsed = new Set();
+    const collect = (node) => {
+      for (const child of node.children) {
+        if (!child.dir) continue;
+        if (!this.expanded.has(child.path)) collapsed.add(child.path);
+        collect(child);
+      }
+    };
+    collect(tree);
+    const rows = treeRows(tree, collapsed);
     const context = this.context;
     if (context && this.revealed !== context.key) {
       this.revealed = context.key;
