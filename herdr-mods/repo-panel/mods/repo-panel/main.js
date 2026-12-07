@@ -400,7 +400,7 @@ export default class RepoPanel extends View {
     const on = context?.on;
     cx.spawn(async (cx) => {
       try {
-        if (this.preview.mode === "preview") await this.loadPreview(path, base, on, context);
+        if (this.preview.mode === "preview") await this.loadPreview(path, base, on, context, cx);
         else await this.loadDiff(path, base, context);
       } catch (e) {
         if (this.preview?.path === path && this.current(context)) this.preview.note = `无法加载：${e}`;
@@ -422,7 +422,7 @@ export default class RepoPanel extends View {
     this.openFile(this.preview.path, mode, cx);
   }
 
-  async loadPreview(path, base, on, context) {
+  async loadPreview(path, base, on, context, cx) {
     const text = await readTextFile(`${base}/${path}`, { on });
     if (this.preview?.path !== path || !this.current(context)) return;
     if (text === null) {
