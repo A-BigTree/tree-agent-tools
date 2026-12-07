@@ -41,6 +41,22 @@ herdr-app do layout.switch '{"name":"Multi-Repo-Sidebar"}'
 
 注意：该 mod 会通过 `exec("git")` 读取仓库状态，并用 `watchFolder` 监听本地仓库目录；不发起网络请求。详见 `RECIPE.md` 的 **Watch out**。
 
+### Repo Panel
+
+替换 Herdr 右侧面板内置的 Files 和 Changes。Files 以文件树浏览当前终端所在目录，并标出有未提交改动的文件；Changes 以目录树展示当前分支相对基线的全部变更文件（含已提交和未提交），每个文件显示状态和 `+N −N`；点击文件可预览，Markdown 会渲染显示，其他文件显示只读源码，并可切换查看 Diff。对比基线自动检测（upstream 的 merge-base，其次 `origin/HEAD`、`main`、`master` 等），也可以手动指定。
+
+- 源码和分享包：`herdr-mods/repo-panel/`
+- 构建说明：`herdr-mods/repo-panel/RECIPE.md`
+- 安装：
+
+```bash
+cd herdr-mods/repo-panel
+./sync.sh        # 安装 mod，并基于当前使用的 layout 生成 Repo-Panel layout
+./sync.sh --use  # 安装后直接切换
+```
+
+`Repo-Panel` layout 只把当前 layout 里右侧面板的 `files` 和 `changes` 两个 block 换成新 mod，窗口其余部分（例如左侧的 Multi-Repo Sidebar）保持不变，因此这两个 mod 可以同时使用。详见 `herdr-mods/repo-panel/README.md`。
+
 ## 仓库结构
 
 ```text
@@ -52,6 +68,12 @@ herdr-mods/
     preview.png
     sync.sh
     tests/
+  repo-panel/              # Herdr mod 分享包
+    mods/repo-panel/
+    tools/                 # 安装时生成 layout 的脚本
+    RECIPE.md
+    sync.sh
+    tests/
 docs/plans/                # 设计与实施计划
 ```
 
@@ -61,6 +83,10 @@ docs/plans/                # 设计与实施计划
 cd herdr-mods/multi-repo-sidebar
 node --test tests/*.test.mjs
 herdr-app check mods/multi-repo-sidebar
+
+cd ../repo-panel
+node --test tests/*.test.mjs
+herdr-app check mods/repo-panel
 ```
 
 ## License
