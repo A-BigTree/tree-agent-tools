@@ -72,13 +72,16 @@ mkdir -p "$app/mods"
 rm -rf "$app/mods/repo-panel"
 cp -R mods/repo-panel "$app/mods/repo-panel"
 herdr-app check "$app/mods/repo-panel"
-node tools/build-layout.mjs "$app/layouts/Multi-Repo-Sidebar.json" "$app/layouts/Repo-Panel.json"
-herdr-app do layout.switch '{"name":"Repo-Panel"}'
+cp "$app/layouts/Multi-Repo-Sidebar.json" "$app/cache/repo-panel/layout-Multi-Repo-Sidebar.json"
+node tools/build-layout.mjs "$app/layouts/Multi-Repo-Sidebar.json" "$app/layouts/Multi-Repo-Sidebar.json.repo-panel.tmp"
+mv "$app/layouts/Multi-Repo-Sidebar.json.repo-panel.tmp" "$app/layouts/Multi-Repo-Sidebar.json"
 ```
 
-`sync.sh` does the same and picks the source layout for you: the one named in `shared.json`'s `layout`, or `main` when that file is missing or its layout has no `panel-body` stack. `Repo-Panel.json` is generated on install and is not part of the share; run `sync.sh` again after changing the source layout.
+`sync.sh` does the same for the layout named in `shared.json`'s `layout` (`main` when that file is missing or its layout has no `panel-body` stack). It adds no layout of its own: the mod is a side-panel add-on, so the layout in use keeps its name and its card under `Settings → Look → Layout`. The original file is saved under `cache/repo-panel/` and `./sync.sh --uninstall` puts it back and removes the mod.
 
-The layout step is needed because Herdr shows one layout at a time and a layout describes the whole window. `tools/build-layout.mjs` copies the source layout and replaces only the `files` and `changes` blocks under `panel-body`:
+Herdr replaces its own layouts (the ones listed as `layout:<name>` in `installed.json`: `main`, `terminals`, `win98`) at every start, so an edit to one of them would not survive. When the active layout is one of those, `sync.sh` writes the result to a new file, `<name> + Repo-Panel`, and `--uninstall` removes it again.
+
+The layout step is needed because Herdr shows one layout at a time and a layout describes the whole window. `tools/build-layout.mjs` returns the source layout with only the `files` and `changes` blocks under `panel-body` replaced:
 
 ```json
 { "mod": "repo-panel", "props": { "tab": "files" } }
@@ -123,7 +126,7 @@ No `keys.json`: this mod defines no shortcuts.
 - **This mod runs programs and reads outside its own folder.** It calls `exec("git", ...)` in the focused folder's repository and watches the repository root with `watchFolder`. Every git call is read-only and starts with `--no-optional-locks`, so it never creates `.git/index.lock`.
 - Web links in a Markdown preview are opened with the system's `open`, `xdg-open` or `cmd /c start`. Only `http`, `https` and `mailto` URLs are passed to it; links that would leave the repository are ignored.
 - **Rendering a diagram runs `mmdc`**, a program from outside this mod, and it starts a headless browser. This only happens after a click on `渲染`, and only when `mmdc` is installed. The rendered files stay in `cache/repo-panel-mermaid/` under Herdr's config folder until removed by hand.
-- `Repo-Panel.json` is built from whichever layout was active at install time. Installing again after switching layouts rebuilds it from the new source.
+- `sync.sh` edits the layout that was active at install time. Reinstalling another mod's layout afterwards (for example `multi-repo-sidebar`'s `sync.sh`, which copies its own layout file) brings back Herdr's built-in side panel; run this `sync.sh` again afterwards.
 - The icon paths contain `mods/repo-panel/`; renaming the folder requires changing `icon()` in `main.js`.
 - The panel is not resizable in the shipped layouts; long names are truncated.
 - The preview of a file that changes on disk does not reload by itself; open it again to see the new content.

@@ -51,11 +51,11 @@ herdr-app do layout.switch '{"name":"Multi-Repo-Sidebar"}'
 
 ```bash
 cd herdr-mods/repo-panel
-./sync.sh        # 安装 mod，并基于当前使用的 layout 生成 Repo-Panel layout
-./sync.sh --use  # 安装后直接切换
+./sync.sh              # 安装 mod，并把右侧面板加到当前使用的 layout
+./sync.sh --uninstall  # 卸载 mod，还原原来的 layout
 ```
 
-`Repo-Panel` layout 只把当前 layout 里右侧面板的 `files` 和 `changes` 两个 block 换成新 mod，窗口其余部分（例如左侧的 Multi-Repo Sidebar）保持不变，因此这两个 mod 可以同时使用。详见 `herdr-mods/repo-panel/README.md`。
+`sync.sh` 只修改当前 layout 里右侧面板的 `files` 和 `changes` 两个 block，不新增 layout，设置里不会多出卡片；窗口其余部分（例如左侧的 Multi-Repo Sidebar）保持不变，因此这两个 mod 可以同时使用。详见 `herdr-mods/repo-panel/README.md`。
 
 ## 仓库结构
 

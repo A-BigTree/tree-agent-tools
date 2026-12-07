@@ -53,7 +53,11 @@ herdr-mods/repo-panel/
 
 Herdr 同一时刻只显示一个 layout，而 layout 是整窗配置，所以新 mod 需要一个 layout 把它放到右侧 panel。Herdr 默认的 `main.json` 与 `Multi-Repo-Sidebar.json` 的右侧结构相同：`panel` → `panel-body`（stack）→ `files` / `changes` 两个 block。内置 `tabs` mod 按 id `panel` / `panel-body` 找节点，并硬编码渲染 Files / Changes 两个按钮，`shared("workspace.panels")` 默认 `["files","changes"]`。
 
-挂载方式：`sync.sh` 读取 `shared.json` 里当前的 layout 名，以该 layout 为源（文件不存在或没有 `panel-body` 时改用 `main.json` 并提示），用 `tools/build-layout.mjs` 只把 `panel-body` 下 `files` / `changes` 两个 block 的 content 替换为：
+挂载方式（2026-12-07 修订）：初版安装时生成一份新的整窗 layout `Repo-Panel.json`，结果设置里多出一张与 mod 同名的卡片，看起来像一个带左侧栏的新 layout，与「新 mod 只管右侧面板」的定位不符。现在改为：
+
+- `sync.sh` 读取 `shared.json` 里当前的 layout 名。个人 layout：先把原文件备份到 `cache/repo-panel/`，再用 `tools/build-layout.mjs` 就地把 `panel-body` 下 `files` / `changes` 两个 block 的 content 替换为下面的内容，不新增 layout。
+- 内置 layout（`installed.json` 中登记为 `layout:<名字>`，Herdr 每次启动都会还原）：另存为 `<名字> + Repo-Panel.json`。
+- `./sync.sh --uninstall` 删除 mod、还原备份的 layout 和生成的副本。
 
 ```json
 { "mod": "repo-panel", "props": { "tab": "files" } }

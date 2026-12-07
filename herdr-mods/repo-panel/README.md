@@ -30,11 +30,13 @@ graph LR
 
 ```bash
 cd herdr-mods/repo-panel
-./sync.sh        # install the mod and build the Repo-Panel layout
-./sync.sh --use  # install, then switch to it
+./sync.sh            # install the mod and add it to the layout you use now
+./sync.sh --uninstall  # remove the mod and restore the layout
 ```
 
-`sync.sh` builds `Repo-Panel.json` from the layout you are using now and only swaps the two side-panel blocks, so the rest of your window (including a `multi-repo-sidebar` on the left) stays as it is. Herdr's built-in `Files` and `Changes` buttons then open this mod.
+`sync.sh` keeps the layout you are using and only swaps the two side-panel blocks, so nothing new appears under `Settings → Look → Layout`. Herdr's built-in `Files` and `Changes` buttons then open this mod, and the rest of the window (including a `multi-repo-sidebar` on the left) stays as it is. The original layout is saved first; `--uninstall` puts it back.
+
+One exception: Herdr replaces its own layouts (`main`, `terminals`, `win98`) every time it starts, so when one of those is active the script writes a copy named `<layout> + Repo-Panel` instead.
 
 To add the mod to a layout by hand, replace the panel's two blocks with:
 
