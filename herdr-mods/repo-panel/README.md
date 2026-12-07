@@ -8,6 +8,24 @@ A Herdr side-panel mod that replaces the built-in `Files` and `Changes` panels.
 
 The base is detected automatically: the merge-base with the first of `origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`, `develop` that exists, else the empty tree. Click the base name in the Changes header to pick another branch.
 
+## Mermaid diagrams
+
+A ` ```mermaid ` code block gets a **渲染** button in the preview. Clicking it runs the local `mmdc` (mermaid-cli), which draws the diagram in a headless browser and saves it as an SVG under Herdr's config folder; the same diagram is shown immediately the next time. Without `mmdc` on the machine, the block stays a plain code block and no button appears.
+
+```bash
+npm i -g @mermaid-js/mermaid-cli
+```
+
+On a Mac with Google Chrome installed, the mod has `mmdc` use that browser instead of downloading Chromium.
+
+```mermaid
+graph LR
+  A[Markdown 预览] --> B{含 mermaid 代码块?}
+  B -->|是| C[点击 渲染]
+  C --> D[mmdc 生成 SVG]
+  D --> E[面板内显示]
+```
+
 ## Install
 
 ```bash

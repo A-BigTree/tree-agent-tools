@@ -12,6 +12,7 @@ The mod fills the side panel (368px by default) as a rounded card on `background
 - **Change row**, 26px: the status letter in the same colors (untracked files show `A`), the icon, the name (a rename shows `old → new`), then `+N` and `−N`. Folder rows show the number of files beneath them. A 5px `working` dot marks files that still have uncommitted edits.
 - **Preview header**, 42px: `←` to go back, a `预览 | Diff` segmented control (`selected` background on the active half), and the file path on the right.
 - **Markdown preview**: rendered headings, lists, code blocks and links. Relative links open the target file in the panel; `http(s)` and `mailto:` links open in the system browser.
+- **Mermaid block**: when `mmdc` is installed, a bordered row with `mermaid 图表` and a `渲染` button; while drawing it says `渲染中…`, then the diagram shows as an image inside a horizontally scrolling frame. A failed render shows the error and a `重试` button. Without `mmdc` the block stays a normal code block.
 - **Diff**: monospaced rows with a line-number gutter; `+` rows are tinted `ansi2`, `−` rows `ansi1`, hunk headers sit on `raised`. At most 1,500 rows and 4,000 characters per row.
 
 All colors come from `theme()`: `background`, `border`, `foreground`, `muted`, `dim`, `selected`, `hover`, `raised`, `popover`, `working`, `accent`, `ansi1`, `ansi2`.
@@ -22,6 +23,8 @@ All colors come from `theme()`: `background`, `border`, `foreground`, `muted`, `
 - A visit to another folder starts a new context; results from the previous folder are dropped. Expanded folders are remembered per folder while the mod is open.
 - Folders load one level at a time: 500 entries per folder, 5,000 in total, folders first. Clicking a folder expands or collapses it.
 - Clicking a file opens its preview. `.md` and `.markdown` files start in `预览`; in the Changes view every other file starts in `Diff`; in the Files view they start in `预览`. Deleted files open in `Diff` because they have no content to preview. The last choice per file extension is remembered for the session.
+- A Markdown preview is split at ` ```mermaid ` fences. The text parts render through `TextView.markdown`; each diagram is its own block. When a Markdown file with diagrams first opens, the mod runs `mmdc --version` once; only when that succeeds does it draw the `渲染` buttons.
+- Rendering writes the diagram to `cache/repo-panel-mermaid/` in Herdr's config folder (`<theme>-<id>.mmd`, `.json`, `.svg`; the id is a hash of the diagram text, so an edited diagram renders again and the theme prefix keeps dark and light output apart) and runs `mmdc -i <name>.mmd -o <name>.svg -b transparent -c <name>.json`. The config turns off `htmlLabels`, because Herdr cannot draw the HTML labels mermaid uses by default, and picks mermaid's `dark` or `default` theme from the Herdr background color. On macOS with Google Chrome installed it also passes `-p puppeteer.json` so `mmdc` uses that browser instead of a downloaded Chromium. A diagram whose SVG already exists shows without running `mmdc`.
 - `Diff` in the Changes view is `git diff <base> -- <path>`; untracked files show their whole content as added lines. `Diff` in the Files view is against `HEAD`, and a clean file reports `没有未提交的改动`.
 - Files over 1 MiB cannot be read (`readTextFile`'s limit); text over 400,000 characters is truncated; binary files report that there is no text preview.
 
@@ -49,6 +52,7 @@ mods/repo-panel/
   lib/tree.js
   lib/links.js
   lib/location.js
+  lib/mermaid.js
   icons/{chevron-down,chevron-right,file,folder}.svg
   THIRD_PARTY.md
 tools/build-layout.mjs
@@ -92,10 +96,10 @@ Data path:
 
 Herdr API and commands used:
 
-- Views: `View`, `div`, `svg`, `v_flex`, `h_flex`, `ScrollHandle`, `Scrollbar`, `TextView`, `Editor`, `EditorState`, `v_virtual_list`.
-- Read: `spaces`, `panes`, `focused`, `theme`, `settings`, `window`, `shared`, `props`, `checking`.
-- Actions: `setShared`, `openOverlay`, `closeOverlay`.
-- Process/files: `exec("git", ...)`, `exec("open" | "xdg-open" | "cmd", ...)` for web links, `readTextFile`, `watchFolder`.
+- Views: `View`, `div`, `svg`, `image`, `v_flex`, `h_flex`, `ScrollHandle`, `Scrollbar`, `TextView`, `Editor`, `EditorState`, `v_virtual_list`.
+- Read: `spaces`, `panes`, `focused`, `theme`, `settings`, `window`, `shared`, `props`, `checking`, `appHome`.
+- Actions: `setShared`, `openOverlay`, `closeOverlay`, `writeTextFile`.
+- Process/files: `exec("git", ...)`, `exec("mmdc", ...)` for diagrams, `exec("open" | "xdg-open" | "cmd", ...)` for web links, `readTextFile`, `watchFolder`.
 
 Git reads, per repository root:
 
@@ -118,6 +122,7 @@ No `keys.json`: this mod defines no shortcuts.
 
 - **This mod runs programs and reads outside its own folder.** It calls `exec("git", ...)` in the focused folder's repository and watches the repository root with `watchFolder`. Every git call is read-only and starts with `--no-optional-locks`, so it never creates `.git/index.lock`.
 - Web links in a Markdown preview are opened with the system's `open`, `xdg-open` or `cmd /c start`. Only `http`, `https` and `mailto` URLs are passed to it; links that would leave the repository are ignored.
+- **Rendering a diagram runs `mmdc`**, a program from outside this mod, and it starts a headless browser. This only happens after a click on `渲染`, and only when `mmdc` is installed. The rendered files stay in `cache/repo-panel-mermaid/` under Herdr's config folder until removed by hand.
 - `Repo-Panel.json` is built from whichever layout was active at install time. Installing again after switching layouts rebuilds it from the new source.
 - The icon paths contain `mods/repo-panel/`; renaming the folder requires changing `icon()` in `main.js`.
 - The panel is not resizable in the shipped layouts; long names are truncated.

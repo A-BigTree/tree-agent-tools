@@ -1,4 +1,4 @@
-import { View, div, svg } from "gpui-kit";
+import { View, div, image, svg } from "gpui-kit";
 import {
   Editor,
   EditorState,
@@ -19,6 +19,7 @@ import {
   parsePorcelain,
 } from "./lib/git-changes.js";
 import {
+  appHome,
   checking,
   closeOverlay,
   exec,
@@ -34,9 +35,11 @@ import {
   theme,
   watchFolder,
   window,
+  writeTextFile,
 } from "herdr";
 import { resolveLink } from "./lib/links.js";
 import { locate, locationKey } from "./lib/location.js";
+import { diagramId, splitMermaid } from "./lib/mermaid.js";
 import { buildTree, treeRows } from "./lib/tree.js";
 
 const BASE_KEY = "repo-panel.base";
@@ -46,6 +49,12 @@ const TEXT_CAP = 400000;
 const DIFF_LINES = 1500;
 const DIFF_WIDTH = 4000;
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
+const DIAGRAM_DIR = "cache/repo-panel-mermaid";
+const DIAGRAM_CONFIG = {
+  dark: { htmlLabels: false, theme: "dark", darkMode: true },
+  light: { htmlLabels: false, theme: "default" },
+};
+const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const WEB = /^https?:|mailto:/i;
 const wideGlyph = /[\p{Ideographic}\p{Emoji_Presentation}\p{Extended_Pictographic}\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\ufe10-\ufe19\ufe30-\ufe6f\uff01-\uff60\uffe0-\uffe6]/gu;
 const baseName = (path) => (path ? path.split(/[\\/]/).pop() : "");
@@ -60,6 +69,12 @@ function icon(name, size, color) {
 
 function statusColor(status, t) {
   return status === "A" || status === "?" ? t.ansi2 : status === "D" || status === "U" ? t.ansi1 : t.blocked;
+}
+
+function darkTheme(t) {
+  const match = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(String(t.background ?? ""));
+  if (!match) return true;
+  return (0.299 * parseInt(match[1], 16) + 0.587 * parseInt(match[2], 16) + 0.114 * parseInt(match[3], 16)) / 255 < 0.5;
 }
 
 function displayColumns(text) {
@@ -137,6 +152,9 @@ export default class RepoPanel extends View {
     this.opened = null;
     this.preview = null;
     this.revealed = null;
+    this.mmdc = null;
+    this.mmdcArgs = null;
+    this.diagrams = {};
     this.scroll = ScrollHandle.new();
     this.loading = false;
     this.windowActive = window()?.active;
@@ -418,6 +436,8 @@ export default class RepoPanel extends View {
     const body = text.length > TEXT_CAP ? `${text.slice(0, TEXT_CAP)}\n\n… (文件已截断)` : text;
     if (isMarkdown(path)) {
       this.preview.text = body;
+      this.preview.segments = splitMermaid(body);
+      if (this.preview.segments.some((segment) => segment.kind === "mermaid")) this.checkMmdc(cx);
       return;
     }
     const t = theme();
@@ -460,6 +480,121 @@ export default class RepoPanel extends View {
     this.preview.rows = rows;
     this.preview.longest = Math.max(0, ...rows.map((row) => displayColumns(row.text)));
     this.preview.gutter = Math.max(4, String(Math.max(0, ...rows.map((row) => row.number ?? 0))).length);
+  }
+
+  async checkMmdc(cx) {
+    if (this.mmdc !== null) return;
+    try {
+      if ((await exec("mmdc", ["--version"])).code !== 0) return;
+      this.mmdc = true;
+      this.mmdcArgs = await this.puppeteerArgs();
+    } catch {
+      this.mmdc = false;
+    }
+    cx.notify();
+  }
+
+  async puppeteerArgs() {
+    if (window()?.platform !== "macos") return [];
+    const chrome = await exec("sh", ["-c", `test -x "${CHROME}"`]).catch(() => null);
+    if (chrome?.code !== 0) return [];
+    await exec("mkdir", ["-p", `${appHome()}/${DIAGRAM_DIR}`]);
+    const path = `${appHome()}/${DIAGRAM_DIR}/puppeteer.json`;
+    await writeTextFile(path, JSON.stringify({ executablePath: CHROME }), await readTextFile(path));
+    return ["-p", "puppeteer.json"];
+  }
+
+  async renderDiagram(code, cx) {
+    const id = diagramId(code);
+    const name = `${darkTheme(theme()) ? "dark" : "light"}-${id}`;
+    this.diagrams[id] = "rendering";
+    cx.notify();
+    try {
+      const dir = `${appHome()}/${DIAGRAM_DIR}`;
+      await exec("mkdir", ["-p", dir]);
+      if ((await readTextFile(`${dir}/${name}.svg`)) === null) {
+        const write = async (file, text) => writeTextFile(`${dir}/${file}`, text, await readTextFile(`${dir}/${file}`));
+        await write(`${name}.mmd`, `${code}\n`);
+        await write(`${name}.json`, JSON.stringify(DIAGRAM_CONFIG[name.startsWith("dark") ? "dark" : "light"]));
+        const r = await exec(
+          "mmdc",
+          ["-i", `${name}.mmd`, "-o", `${name}.svg`, "-b", "transparent", "-c", `${name}.json`, ...(this.mmdcArgs ?? [])],
+          { cwd: dir, timeout: 60000 },
+        );
+        if (r.code !== 0) throw new Error((r.stderr || r.stdout || "mmdc failed").trim().split("\n").pop());
+      }
+      this.diagrams[id] = `done:${name}`;
+    } catch (e) {
+      this.diagrams[id] = `error:${String(e)}`;
+    }
+    cx.notify();
+  }
+
+  diagramBlock(segment, t) {
+    const id = diagramId(segment.code);
+    const state = this.diagrams[id] ?? "idle";
+    const frame = (child) =>
+      h_flex()
+        .w_full()
+        .flex_none()
+        .min_h(44)
+        .px(10)
+        .gap(8)
+        .items_center()
+        .justify_center()
+        .rounded(8)
+        .border_1()
+        .border_color(t.border)
+        .child(child);
+    if (state.startsWith("done:"))
+      return h_flex()
+        .w_full()
+        .flex_none()
+        .p(8)
+        .rounded(8)
+        .border_1()
+        .border_color(t.border)
+        .overflow_x_scrollbar()
+        .justify_center()
+        .child(image(`${DIAGRAM_DIR}/${state.slice(5)}.svg`).flex_none());
+    if (state === "rendering") return frame(div().text_size(12).text_color(t.dim).child("渲染中…"));
+    if (state.startsWith("error:"))
+      return frame(
+        h_flex()
+          .flex_1()
+          .min_w(0)
+          .gap(8)
+          .items_center()
+          .child(div().flex_1().min_w(0).text_size(12).text_color(t.ansi1).child(state.slice(6)))
+          .child(this.action("repo-panel-diagram-retry", "重试", (cx) => this.renderDiagram(segment.code, cx))),
+      );
+    return frame(
+      h_flex()
+        .flex_1()
+        .min_w(0)
+        .gap(8)
+        .items_center()
+        .child(div().flex_1().min_w(0).text_size(12).text_color(t.dim).child("mermaid 图表"))
+        .child(this.action("repo-panel-diagram-render", "渲染", (cx) => this.renderDiagram(segment.code, cx))),
+    );
+  }
+
+  action(id, label, onClick) {
+    const t = theme();
+    return div()
+      .id(id)
+      .h(24)
+      .px(10)
+      .flex_none()
+      .flex()
+      .items_center()
+      .rounded(6)
+      .text_size(11.5)
+      .text_color(t.foreground)
+      .bg(t.selected)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => onClick(cx));
   }
 
   followLink(url, cx) {
@@ -742,18 +877,27 @@ export default class RepoPanel extends View {
     const font = settings();
     if (p.note) return div().flex_1().min_h(0).p(12).text_size(12).text_color(t.dim).child(p.note);
     if (p.mode === "preview") {
-      if (p.text !== null)
+      if (p.text !== null) {
+        const segments = this.mmdc ? p.segments : [{ kind: "text", text: p.text }];
         return v_flex()
           .id("repo-panel-markdown")
           .flex_1()
           .min_h(0)
           .overflow_y_scrollbar()
           .p(14)
-          .child(
-            TextView.markdown(`repo-panel-md-${p.path}`, p.text)
-              .selectable(true)
-              .on_link_click((url, cx) => this.followLink(url, cx)),
+          .gap(10)
+          .children(
+            segments.map((segment, index) =>
+              segment.kind === "text"
+                ? div().w_full().flex_none().child(
+                    TextView.markdown(`repo-panel-md-${index}-${p.path}`, segment.text)
+                      .selectable(true)
+                      .on_link_click((url, cx) => this.followLink(url, cx)),
+                  )
+                : this.diagramBlock(segment, t),
+            ),
           );
+      }
       if (p.state) return Editor.new(p.state).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0);
       return div().flex_1().min_h(0).p(12).text_size(12).text_color(t.dim).child("加载中…");
     }
