@@ -45,7 +45,7 @@ herdr-mods/repo-panel/
     icons/            # Lucide SVG（folder, file, chevron-down, chevron-right, …）
     THIRD_PARTY.md
   tools/build-layout.mjs  # 输入源 layout JSON，输出替换 panel 两个 block 后的 JSON
-  sync.sh            # 安装 mod；生成并安装 layouts/Repo-Panel.json；--use 直接切换
+  sync.sh            # 安装 mod；把右侧面板加到当前 layout；--uninstall 还原
   tests/*.test.mjs   # node --test，只测纯函数与 build-layout
   README.md
   RECIPE.md
@@ -64,7 +64,7 @@ Herdr 同一时刻只显示一个 layout，而 layout 是整窗配置，所以�
 { "mod": "repo-panel", "props": { "tab": "changes" } }
 ```
 
-结果写到 `$HERDR_APP_HOME/layouts/Repo-Panel.json`。
+个人 layout 就地写回原文件；内置 layout 写到 `$HERDR_APP_HOME/layouts/<名字> + Repo-Panel.json`。
 
 - 用了 `multi-repo-sidebar` 的人：生成的 layout 左侧仍是 `multi-repo-sidebar`。
 - 没用的人：生成的 layout 左侧仍是 Herdr 默认的 `spaces` + `agents`。
@@ -151,7 +151,7 @@ git … status --porcelain=v1 -z --untracked-files=all --no-renames
 - `tests/links.test.mjs`：相对链接解析、越界路径拒绝、`http(s)` 放行。
 - `tests/build-layout.test.mjs`：替换两个 block、缺少 `panel-body` 时报错、其他节点原样保留。
 - `herdr-app check mods/repo-panel` 输出 `check passed`。
-- 手测：切换到 `Repo-Panel` layout，按 RECIPE.md 的 Done when 走一遍，包含未安装 `multi-repo-sidebar` 的环境。
+- 手测：在当前 layout 下按 RECIPE.md 的 Done when 走一遍，包含未安装 `multi-repo-sidebar` 的环境。
 
 ## 改动文件
 
