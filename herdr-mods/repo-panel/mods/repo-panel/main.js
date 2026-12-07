@@ -705,6 +705,7 @@ export default class RepoPanel extends View {
       return h_flex()
         .id(`repo-panel-diagram-open-${id}`)
         .w_full()
+        .h(shown.h + 16)
         .flex_none()
         .rounded(8)
         .border_1()
