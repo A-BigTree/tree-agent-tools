@@ -73,12 +73,13 @@ Herdr 同一时刻只显示一个 layout，而 layout 是整窗配置，所以�
 
 ### 基线检测
 
-1. 有 upstream（`git rev-parse --abbrev-ref --symbolic-full-name @{u}`）→ `git merge-base HEAD @{u}`，即分支从 upstream 分叉的提交；已 push 的提交仍算本分支变更。
-2. 没有 upstream → 依次尝试 `origin/HEAD`、`origin/main`、`origin/master`、`main`、`master`、`develop`，第一个存在的 ref 取 `merge-base`。
-3. 都没有 → 与空树比较，整个仓库显示为新增。
-4. 手动切换：头部点击基线名，弹出 `git for-each-ref refs/heads refs/remotes` 的分支列表；选择记在 `shared("repo-panel.base")`（按仓库根路径索引的 map），选「自动」删除该条目。
+1. 依次尝试 `origin/HEAD`、`origin/main`、`origin/master`、`main`、`master`、`develop`，第一个存在的 ref 取 `merge-base`，即分支从主干分叉的提交；已提交、已 push 的变更都算在本分支内。
+2. 都没有 → 与空树比较，整个仓库显示为新增。
+3. 手动切换：头部点击基线名，弹出 `git for-each-ref refs/heads refs/remotes` 的分支列表；选择记在 `shared("repo-panel.base")`（按仓库根路径索引的 map），选「自动」删除该条目。
 
-基线检测只在 `HEAD` / upstream 变化、手动切换、或 ref 失效时重算。
+修订（2026-12-07）：初稿把分支自身 upstream 的 merge-base 排在第一位。这是错的：分支与它自己的远程副本的公共祖先只反映「推送到哪了」，分支全部推送后基线就是 `HEAD`，已提交的变更全部消失。所以不使用 upstream。
+
+基线检测只在 `HEAD` 变化、手动切换、或 ref 失效时重算。
 
 ### 变更文件
 

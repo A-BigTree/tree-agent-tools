@@ -10,10 +10,10 @@ import {
   v_virtual_list,
 } from "gpui-base";
 import {
+  DEFAULT_BASES,
   EMPTY_TREE,
   MAX_FILES,
   READ,
-  baseCandidates,
   collectChanges,
   markOf,
   parsePorcelain,
@@ -231,9 +231,7 @@ export default class RepoPanel extends View {
       delete overrides[this.repoKey(this.root, this.context?.on)];
       setShared(BASE_KEY, overrides);
     }
-    const up = await git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).catch(() => null);
-    const upstream = up?.code === 0 ? up.stdout.trim() : null;
-    for (const ref of baseCandidates(upstream)) {
+    for (const ref of DEFAULT_BASES) {
       if (!(await exists(ref))) continue;
       const fork = await git(["merge-base", "HEAD", ref]).catch(() => null);
       if (fork?.code === 0) return { ref: fork.stdout.trim(), label: ref };

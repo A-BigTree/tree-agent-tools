@@ -6,7 +6,7 @@ A Herdr side-panel mod that replaces the built-in `Files` and `Changes` panels.
 - **Changes**: every file the current branch changed against its base, committed or not, shown as a compact directory tree with per-file `+N −N` and a dot on files that still have uncommitted edits.
 - **Preview**: Markdown files render as rich text; other text files open read-only with syntax colors; a `预览 | Diff` switch shows the diff against the base (Changes) or against `HEAD` (Files).
 
-The base is detected automatically: the branch's upstream merge-base, else `origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`, `develop`, else the empty tree. Click the base name in the Changes header to pick another branch.
+The base is detected automatically: the merge-base with the first of `origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`, `develop` that exists, else the empty tree. Click the base name in the Changes header to pick another branch.
 
 ## Install
 

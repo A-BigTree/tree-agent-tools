@@ -4,7 +4,6 @@ import {
   DEFAULT_BASES,
   EMPTY_TREE,
   MAX_FILES,
-  baseCandidates,
   collectChanges,
   markOf,
   mergeStatus,
@@ -16,9 +15,8 @@ import {
 
 const NUL = "\0";
 
-test("upstream comes first, then the default bases", () => {
-  assert.deepEqual(baseCandidates("origin/feat"), ["origin/feat", ...DEFAULT_BASES]);
-  assert.deepEqual(baseCandidates(null), DEFAULT_BASES);
+test("the base is the default branch, remote first, never the branch's own upstream", () => {
+  assert.deepEqual(DEFAULT_BASES, ["origin/HEAD", "origin/main", "origin/master", "main", "master", "develop"]);
 });
 
 test("name-status lists plain changes and renames", () => {

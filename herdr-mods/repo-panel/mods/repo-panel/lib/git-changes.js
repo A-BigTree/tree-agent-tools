@@ -5,10 +5,6 @@ export const DEFAULT_BASES = ["origin/HEAD", "origin/main", "origin/master", "ma
 
 const RANK = { U: 5, D: 4, A: 3, "?": 3, R: 2, M: 1, T: 1 };
 
-export function baseCandidates(upstream) {
-  return [...(upstream ? [upstream] : []), ...DEFAULT_BASES];
-}
-
 export function parseNameStatus(text) {
   const fields = String(text ?? "").split("\0");
   const out = [];

@@ -28,9 +28,10 @@ All colors come from `theme()`: `background`, `border`, `foreground`, `muted`, `
 Base detection, in order:
 
 1. An override saved in `shared("repo-panel.base")`, a map from `[machine, repo root]` to a ref.
-2. The upstream of `HEAD` (`@{u}`): the base is `git merge-base HEAD @{u}`, so pushed commits still count as changes on the branch.
-3. The first of `origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`, `develop` that exists, again through its merge-base.
-4. The empty tree, which lists the whole repository as added.
+2. The first of `origin/HEAD`, `origin/main`, `origin/master`, `main`, `master`, `develop` that exists: the base is its merge-base with `HEAD`, the commit the branch forked from, so committed and pushed changes count.
+3. The empty tree, which lists the whole repository as added.
+
+The branch's own upstream is never used: its merge-base with `HEAD` only tells how far the branch is pushed, which hides pushed commits.
 
 The base picker is this same mod under `props().panel === "base"`, opened as a 260×320 popup. It lists `自动检测` and up to 200 refs from `git for-each-ref`; choosing one writes the shared map and closes the popup. An override whose ref no longer exists is removed and detection runs again.
 
@@ -101,7 +102,6 @@ Git reads, per repository root:
 ```sh
 git --no-optional-locks -c core.fsmonitor=false -c diff.autoRefreshIndex=false status --porcelain=v1 -z --untracked-files=all --no-renames
 git … rev-parse --verify HEAD
-git … rev-parse --abbrev-ref --symbolic-full-name @{u}
 git … rev-parse --verify --quiet <ref>
 git … merge-base HEAD <ref>
 git … diff --name-status -M -z <base>
