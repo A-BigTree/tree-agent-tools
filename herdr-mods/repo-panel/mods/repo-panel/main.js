@@ -43,6 +43,7 @@ import { diagramId, splitMermaid } from "./lib/mermaid.js";
 import { buildTree, treeRows } from "./lib/tree.js";
 
 const BASE_KEY = "repo-panel.base";
+const MMDC_KEY = "repo-panel.mmdc";
 const PER_FOLDER = 500;
 const TOTAL = 5000;
 const TEXT_CAP = 400000;
@@ -154,6 +155,7 @@ export default class RepoPanel extends View {
     this.revealed = null;
     this.mmdc = null;
     this.mmdcPath = null;
+    this.mmdcShell = null;
     this.mmdcArgs = null;
     this.diagrams = {};
     this.scroll = ScrollHandle.new();
@@ -483,29 +485,61 @@ export default class RepoPanel extends View {
     this.preview.gutter = Math.max(4, String(Math.max(0, ...rows.map((row) => row.number ?? 0))).length);
   }
 
-  async findMmdc() {
-    if (window()?.platform === "windows") return "mmdc";
-    const direct = await exec("sh", ["-c", "command -v mmdc"]).catch(() => null);
-    const first = (result) => result?.stdout.split("\n").map((line) => line.trim()).find((line) => /(^|\/)mmdc$/.test(line)) ?? null;
+  async findMmdc(log) {
+    if (window()?.platform === "windows") return { path: "mmdc", shell: null };
+    const direct = await exec("sh", ["-c", "command -v mmdc"]).catch((e) => (log.push(`direct: ${e}`), null));
+    const first = (result) => {
+      log.push(`output: code=${result?.code} ${JSON.stringify((result?.stdout ?? "").slice(0, 200))} ${JSON.stringify((result?.stderr ?? "").slice(0, 200))}`);
+      return result?.stdout.split("\n").map((line) => line.trim()).find((line) => /(^|[/\\])mmdc(\.cmd)?$/.test(line)) ?? null;
+    };
     const found = first(direct);
-    if (found) return found;
+    if (found) return { path: found, shell: null };
     const shell = (await exec("sh", ["-c", 'printf %s "$SHELL"']).catch(() => null))?.stdout.trim();
+    log.push(`shell=${shell}`);
     if (!shell) return null;
-    return first(await exec(shell, ["-ic", "command -v mmdc"], { timeout: 20000 }).catch(() => null));
+    const viaShell = first(await exec(shell, ["-ic", "command -v mmdc"], { timeout: 20000 }).catch((e) => (log.push(`shell: ${e}`), null)));
+    return viaShell ? { path: viaShell, shell } : null;
+  }
+
+  runMmdc(args, options) {
+    const quote = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
+    if (!this.mmdcShell) return exec(this.mmdcPath, args, options);
+    return exec(this.mmdcShell, ["-ic", [this.mmdcPath, ...args].map(quote).join(" ")], options);
   }
 
   async checkMmdc(cx) {
-    if (this.mmdc !== null) return;
+    if (this.mmdc === true) return;
+    const log = [];
     try {
-      const path = await this.findMmdc();
-      this.mmdcPath = path;
-      this.mmdc = Boolean(path) && (await exec(path, ["--version"])).code === 0;
-      if (!this.mmdc) this.mmdcPath = null;
+      const saved = shared(MMDC_KEY);
+      let found = saved?.path ? saved : null;
+      log.push(`saved=${JSON.stringify(found)}`);
+      const use = async (candidate) => {
+        this.mmdcPath = candidate.path;
+        this.mmdcShell = candidate.shell;
+        const version = await this.runMmdc(["--version"], { timeout: 20000 }).catch((e) => (log.push(`version: ${e}`), null));
+        log.push(`version: code=${version?.code} ${JSON.stringify((version?.stdout ?? "").trim().slice(0, 80))}`);
+        return version?.code === 0;
+      };
+      if (!(found && (await use(found)))) {
+        found = await this.findMmdc(log);
+        log.push(`found=${JSON.stringify(found)}`);
+        if (found && (await use(found))) setShared(MMDC_KEY, found);
+        else found = null;
+      }
+      this.mmdcPath = found?.path ?? null;
+      this.mmdcShell = found?.shell ?? null;
+      this.mmdc = Boolean(found);
       if (this.mmdc) this.mmdcArgs = await this.puppeteerArgs();
-    } catch {
+    } catch (e) {
+      log.push(`error: ${e}`);
       this.mmdc = false;
       this.mmdcPath = null;
+      this.mmdcShell = null;
     }
+    const dir = `${appHome()}/${DIAGRAM_DIR}`;
+    await exec("mkdir", ["-p", dir]).catch(() => {});
+    await writeTextFile(`${dir}/check.txt`, log.join("\n"), await readTextFile(`${dir}/check.txt`)).catch(() => {});
     cx.notify();
   }
 
@@ -531,8 +565,7 @@ export default class RepoPanel extends View {
         const write = async (file, text) => writeTextFile(`${dir}/${file}`, text, await readTextFile(`${dir}/${file}`));
         await write(`${name}.mmd`, `${code}\n`);
         await write(`${name}.json`, JSON.stringify(DIAGRAM_CONFIG[name.startsWith("dark") ? "dark" : "light"]));
-        const r = await exec(
-          this.mmdcPath,
+        const r = await this.runMmdc(
           ["-i", `${name}.mmd`, "-o", `${name}.svg`, "-b", "transparent", "-c", `${name}.json`, ...(this.mmdcArgs ?? [])],
           { cwd: dir, timeout: 60000 },
         );
