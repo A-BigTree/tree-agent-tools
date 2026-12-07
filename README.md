@@ -43,7 +43,7 @@ herdr-app do layout.switch '{"name":"Multi-Repo-Sidebar"}'
 
 ### Repo Panel
 
-替换 Herdr 右侧面板内置的 Files 和 Changes。Files 以文件树浏览当前终端所在目录，并标出有未提交改动的文件；Changes 以目录树展示当前分支相对基线的全部变更文件（含已提交和未提交），每个文件显示状态和 `+N −N`；点击文件可预览，Markdown 会渲染显示，其他文件显示只读源码，并可切换查看 Diff。对比基线自动检测（upstream 的 merge-base，其次 `origin/HEAD`、`main`、`master` 等），也可以手动指定。
+替换 Herdr 右侧面板内置的 Files 和 Changes。Files 以文件树浏览当前终端所在目录，并标出有未提交改动的文件；Changes 以目录树展示当前分支相对基线的全部变更文件（含已提交和未提交），每个文件显示状态和 `+N −N`；点击文件可预览，Markdown 会渲染显示，其他文件显示只读源码，并可切换查看 Diff。对比基线自动检测（与 `origin/HEAD`、`main`、`master` 等主干分支的公共祖先），也可以手动指定。
 
 - 源码和分享包：`herdr-mods/repo-panel/`
 - 构建说明：`herdr-mods/repo-panel/RECIPE.md`
