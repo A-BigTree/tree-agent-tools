@@ -499,19 +499,15 @@ export default class RepoPanel extends View {
     this.preview.gutter = Math.max(4, String(Math.max(0, ...rows.map((row) => row.number ?? 0))).length);
   }
 
-  async findMmdc(log) {
+  async findMmdc() {
     if (window()?.platform === "windows") return { path: "mmdc", shell: null };
-    const direct = await exec("sh", ["-c", "command -v mmdc"]).catch((e) => (log.push(`direct: ${e}`), null));
-    const first = (result) => {
-      log.push(`output: code=${result?.code} ${JSON.stringify((result?.stdout ?? "").slice(0, 200))} ${JSON.stringify((result?.stderr ?? "").slice(0, 200))}`);
-      return result?.stdout.split("\n").map((line) => line.trim()).find((line) => /(^|[/\\])mmdc(\.cmd)?$/.test(line)) ?? null;
-    };
-    const found = first(direct);
+    const first = (result) =>
+      result?.stdout.split("\n").map((line) => line.trim()).find((line) => /(^|[/\\])mmdc(\.cmd)?$/.test(line)) ?? null;
+    const found = first(await exec("sh", ["-c", "command -v mmdc"]).catch(() => null));
     if (found) return { path: found, shell: null };
     const shell = (await exec("sh", ["-c", 'printf %s "$SHELL"']).catch(() => null))?.stdout.trim();
-    log.push(`shell=${shell}`);
     if (!shell) return null;
-    const viaShell = first(await exec(shell, ["-ic", "command -v mmdc"], { timeout: 20000 }).catch((e) => (log.push(`shell: ${e}`), null)));
+    const viaShell = first(await exec(shell, ["-ic", "command -v mmdc"], { timeout: 20000 }).catch(() => null));
     return viaShell ? { path: viaShell, shell } : null;
   }
 
@@ -523,21 +519,16 @@ export default class RepoPanel extends View {
 
   async checkMmdc(cx) {
     if (this.mmdc === true) return;
-    const log = [];
     try {
-      const saved = shared(MMDC_KEY);
-      let found = saved?.path ? saved : null;
-      log.push(`saved=${JSON.stringify(found)}`);
       const use = async (candidate) => {
         this.mmdcPath = candidate.path;
         this.mmdcShell = candidate.shell;
-        const version = await this.runMmdc(["--version"], { timeout: 20000 }).catch((e) => (log.push(`version: ${e}`), null));
-        log.push(`version: code=${version?.code} ${JSON.stringify((version?.stdout ?? "").trim().slice(0, 80))}`);
-        return version?.code === 0;
+        return (await this.runMmdc(["--version"], { timeout: 20000 }).catch(() => null))?.code === 0;
       };
+      const saved = shared(MMDC_KEY);
+      let found = saved?.path ? saved : null;
       if (!(found && (await use(found)))) {
-        found = await this.findMmdc(log);
-        log.push(`found=${JSON.stringify(found)}`);
+        found = await this.findMmdc();
         if (found && (await use(found))) setShared(MMDC_KEY, found);
         else found = null;
       }
@@ -545,15 +536,11 @@ export default class RepoPanel extends View {
       this.mmdcShell = found?.shell ?? null;
       this.mmdc = Boolean(found);
       if (this.mmdc) this.mmdcArgs = await this.puppeteerArgs();
-    } catch (e) {
-      log.push(`error: ${e}`);
+    } catch {
       this.mmdc = false;
       this.mmdcPath = null;
       this.mmdcShell = null;
     }
-    const dir = `${appHome()}/${DIAGRAM_DIR}`;
-    await exec("mkdir", ["-p", dir]).catch(() => {});
-    await writeTextFile(`${dir}/check.txt`, log.join("\n"), await readTextFile(`${dir}/check.txt`)).catch(() => {});
     cx.notify();
   }
 
