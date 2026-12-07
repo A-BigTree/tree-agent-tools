@@ -78,6 +78,12 @@ function darkTheme(t) {
   return (0.299 * parseInt(match[1], 16) + 0.587 * parseInt(match[2], 16) + 0.114 * parseInt(match[3], 16)) / 255 < 0.5;
 }
 
+function viewBoxOf(svg) {
+  const match = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(String(svg ?? ""));
+  const box = match ? { w: Number(match[3]), h: Number(match[4]) } : { w: 0, h: 0 };
+  return box.w > 0 && box.h > 0 ? box : { w: 320, h: 200 };
+}
+
 function displayColumns(text) {
   let columns = text.length;
   for (const glyph of text.match(wideGlyph) ?? []) if (glyph.length === 1) columns += 1;
@@ -158,6 +164,8 @@ export default class RepoPanel extends View {
     this.mmdcShell = null;
     this.mmdcArgs = null;
     this.diagrams = {};
+    this.diagramSize = {};
+    this.previewWidth = null;
     this.scroll = ScrollHandle.new();
     this.loading = false;
     this.windowActive = window()?.active;
@@ -571,6 +579,7 @@ export default class RepoPanel extends View {
         );
         if (r.code !== 0) throw new Error((r.stderr || r.stdout || "mmdc failed").trim().split("\n").pop());
       }
+      this.diagramSize[name] = viewBoxOf(await readTextFile(`${dir}/${name}.svg`));
       this.diagrams[id] = `done:${name}`;
     } catch (e) {
       this.diagrams[id] = `error:${String(e)}`;
@@ -594,17 +603,20 @@ export default class RepoPanel extends View {
         .border_1()
         .border_color(t.border)
         .child(child);
-    if (state.startsWith("done:"))
+    if (state.startsWith("done:")) {
+      const box = this.diagramSize[state.slice(5)] ?? { w: 320, h: 200 };
+      const width = Math.max(80, Math.min(box.w, (this.previewWidth ?? 324) - 20));
+      const height = Math.max(24, (width * box.h) / box.w);
       return h_flex()
         .w_full()
         .flex_none()
         .p(8)
+        .justify_center()
         .rounded(8)
         .border_1()
         .border_color(t.border)
-        .overflow_x_scrollbar()
-        .justify_center()
-        .child(image(`${DIAGRAM_DIR}/${state.slice(5)}.svg`).flex_none());
+        .child(image(`${DIAGRAM_DIR}/${state.slice(5)}.svg`).w(width).h(height).flex_none());
+    }
     if (state === "rendering") return frame(div().text_size(12).text_color(t.dim).child("渲染中…"));
     if (state.startsWith("error:"))
       return frame(
@@ -943,6 +955,11 @@ export default class RepoPanel extends View {
           .overflow_y_scrollbar()
           .p(14)
           .gap(10)
+          .on_size_change((size, cx) => {
+            if (this.previewWidth === size.width) return;
+            this.previewWidth = size.width;
+            cx.notify();
+          })
           .children(
             segments.map((segment, index) =>
               segment.kind === "text"
