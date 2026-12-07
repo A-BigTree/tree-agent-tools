@@ -171,7 +171,6 @@ export default class RepoPanel extends View {
     this.mmdcArgs = null;
     this.diagrams = {};
     this.diagramSize = {};
-    this.previewWidth = null;
     this.scroll = ScrollHandle.new();
     this.loading = false;
     this.windowActive = window()?.active;
@@ -586,9 +585,8 @@ export default class RepoPanel extends View {
         );
         if (r.code !== 0) throw new Error((r.stderr || r.stdout || "mmdc failed").trim().split("\n").pop());
       }
-      const shown = await this.fitted(name, Math.max(80, (this.previewWidth ?? 324) - 20));
-      this.diagramSize[shown.file] = shown;
-      this.diagrams[id] = `done:${shown.file}`;
+      this.diagramSize[name] = viewBoxOf(await readTextFile(`${dir}/${name}.svg`));
+      this.diagrams[id] = `done:${name}`;
     } catch (e) {
       this.diagrams[id] = `error:${String(e)}`;
     }
@@ -701,21 +699,20 @@ export default class RepoPanel extends View {
         .border_color(t.border)
         .child(child);
     if (state.startsWith("done:")) {
-      const shown = this.diagramSize[state.slice(5)] ?? { w: 320, h: 200 };
+      const box = this.diagramSize[state.slice(5)] ?? { w: 320, h: 200 };
       return h_flex()
         .id(`repo-panel-diagram-open-${id}`)
         .w_full()
         .flex_none()
-        .p(8)
-        .justify_center()
         .rounded(8)
         .border_1()
         .border_color(t.border)
+        .overflow_x_scrollbar()
         .cursor_pointer()
-        .tooltip("点击在独立窗口中查看")
-        .hover((s) => s.bg(t.hover))
-        .on_click(() => this.openDiagram(state.slice(5).replace(/-\d+$/, "")))
-        .child(image(`${DIAGRAM_DIR}/${state.slice(5)}.svg`).w(shown.w).h(shown.h).flex_none());
+        .tooltip("左右滚动查看，点击在独立窗口中打开")
+        .hover((s) => s.border_color(t.muted))
+        .on_click(() => this.openDiagram(state.slice(5)))
+        .child(image(`${DIAGRAM_DIR}/${state.slice(5)}.svg`).w(box.w).h(box.h).flex_none().m(8));
     }
     if (state === "rendering") return frame(div().text_size(12).text_color(t.dim).child("渲染中…"));
     if (state.startsWith("error:"))
@@ -1055,11 +1052,6 @@ export default class RepoPanel extends View {
           .overflow_y_scrollbar()
           .p(14)
           .gap(10)
-          .on_size_change((size, cx) => {
-            if (this.previewWidth === size.width) return;
-            this.previewWidth = size.width;
-            cx.notify();
-          })
           .children(
             segments.map((segment, index) =>
               segment.kind === "text"
