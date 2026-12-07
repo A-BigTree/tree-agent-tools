@@ -15,7 +15,7 @@ export function parseNameStatus(text) {
   for (let i = 0; i + 1 < fields.length; ) {
     const status = fields[i][0];
     if (status === "R" || status === "C") {
-      if (i + 2 >= fields.length) break;
+      if (i + 2 >= fields.length || !fields[i + 2]) break;
       out.push({ status, path: fields[i + 2], oldPath: fields[i + 1] });
       i += 3;
     } else {
@@ -42,7 +42,7 @@ export function parseNumstat(text) {
     const stat = { add: Number(match[1]) || 0, del: Number(match[2]) || 0, binary: match[1] === "-" };
     if (match[3] === "") {
       if (i + 2 >= fields.length) break;
-      out.set(fields[i + 2], stat);
+      if (fields[i + 2]) out.set(fields[i + 2], stat);
       i += 3;
     } else {
       out.set(match[3], stat);
@@ -84,7 +84,7 @@ export function collectChanges({ nameStatus, untracked = "", numstat = "", limit
   }
   const stats = parseNumstat(numstat);
   const files = [...byPath.values()]
-    .sort((a, b) => a.path.localeCompare(b.path))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
     .map((file) => {
       const stat = stats.get(file.path);
       return {

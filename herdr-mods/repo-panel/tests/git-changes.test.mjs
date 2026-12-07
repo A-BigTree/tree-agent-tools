@@ -30,6 +30,18 @@ test("name-status lists plain changes and renames", () => {
   ]);
 });
 
+test("a truncated rename record is dropped", () => {
+  assert.deepEqual(parseNameStatus(`M${NUL}a${NUL}R100${NUL}old${NUL}`), [
+    { status: "M", path: "a", oldPath: null },
+  ]);
+});
+
+test("a complete rename at the end of the output is kept", () => {
+  assert.deepEqual(parseNameStatus(`R100${NUL}old${NUL}new${NUL}`), [
+    { status: "R", path: "new", oldPath: "old" },
+  ]);
+});
+
 test("z-separated paths drop empty fields", () => {
   assert.deepEqual(parsePaths(`a.txt${NUL}dir/b.txt${NUL}`), ["a.txt", "dir/b.txt"]);
   assert.deepEqual(parsePaths(""), []);
@@ -44,6 +56,10 @@ test("numstat maps paths to line counts and handles renames and binaries", () =>
   assert.equal(stats.has("old.txt"), false);
 });
 
+test("a truncated rename numstat record is dropped", () => {
+  assert.equal(parseNumstat(`3\t0\t${NUL}old${NUL}`).size, 0);
+});
+
 test("porcelain maps every path to its xy code", () => {
   const text = [" M keep.txt", "?? a/new.txt", "A  staged.txt", "UU both.txt", ""].join(NUL);
   const marks = parsePorcelain(text);
@@ -51,6 +67,12 @@ test("porcelain maps every path to its xy code", () => {
   assert.equal(marks.get("a/new.txt"), "??");
   assert.equal(marks.get("both.txt"), "UU");
   assert.equal(marks.size, 4);
+});
+
+test("porcelain keeps paths with spaces and dots", () => {
+  const marks = parsePorcelain(` M my file.txt${NUL}?? .config/x${NUL}`);
+  assert.equal(marks.get("my file.txt"), " M");
+  assert.equal(marks.get(".config/x"), "??");
 });
 
 test("xy codes collapse to one mark letter", () => {
@@ -92,10 +114,20 @@ test("a path in both lists keeps the heavier status", () => {
   assert.equal(files[0].status, "D");
 });
 
+test("an explicit limit caps the file list", () => {
+  const names = [`M${NUL}a.txt${NUL}`, `M${NUL}b.txt${NUL}`].join("");
+  const { files, limited } = collectChanges({ nameStatus: names, limit: 1 });
+  assert.equal(files.length, 1);
+  assert.equal(limited, true);
+});
+
 test("the file list is capped", () => {
   const names = Array.from({ length: MAX_FILES + 1 }, (_, i) => `M${NUL}f${i}.txt${NUL}`).join("");
   const { files, limited } = collectChanges({ nameStatus: names });
   assert.equal(files.length, MAX_FILES);
   assert.equal(limited, true);
+});
+
+test("the empty tree is a full sha-1", () => {
   assert.equal(EMPTY_TREE.length, 40);
 });
