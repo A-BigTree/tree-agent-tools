@@ -29,7 +29,7 @@ d=$(mktemp -d) && cd "$d" && git init -q && git commit -q --allow-empty -m init 
   && echo --- && git --no-optional-locks status --porcelain=v1 -z --untracked-files=all --no-renames | tr '\0' '\n'
 ```
 
-Expected: `name-status` 的重命名是三段 `R100` / 旧路径 / 新路径；`numstat` 的重命名是 `0` / `0` / 空行 / 旧路径 / 新路径；`status` 每条是 `XY 路径`，未跟踪是 `?? a/new.txt`。把实际输出抄进 Task 1 的测试夹具；如果 `numstat` 的重命名格式不同，按实际格式调整 `parseNumstat` 及其测试。
+Expected（git 2.45.1 实测）：`name-status` 的重命名是三段 `R100` / 旧路径 / 新路径，各段以 NUL 分隔；`numstat` 每条是 `add<TAB>del<TAB>path<NUL>`，重命名时 path 为空，后跟 `old<NUL>new<NUL>`；`status` 每条是 `XY 路径<NUL>`，未跟踪是 `?? a/new.txt`。Task 1 的测试夹具已按此格式写好。
 
 **Step 2: 清理**
 
@@ -117,7 +117,7 @@ test("z-separated paths drop empty fields", () => {
 });
 
 test("numstat maps paths to line counts and handles renames and binaries", () => {
-  const text = ["1", "2", "keep.txt", "3", "0", "", "old.txt", "new.txt", "-", "-", "logo.png", ""].join(NUL);
+  const text = ["1\t2\tkeep.txt", "3\t0\t", "old.txt", "new.txt", "-\t-\tlogo.png", ""].join(NUL);
   const stats = parseNumstat(text);
   assert.deepEqual(stats.get("keep.txt"), { add: 3, del: 2, binary: false });
   assert.deepEqual(stats.get("new.txt"), { add: 3, del: 0, binary: false });
@@ -157,7 +157,7 @@ test("the heavier status wins", () => {
 test("changes merge tracked diffs, untracked files and stats", () => {
   const names = ["M", "keep.txt", "R100", "old.txt", "new.txt", ""].join(NUL);
   const untracked = ["a/new.txt", ""].join(NUL);
-  const stats = ["1", "2", "keep.txt", "3", "0", "", "old.txt", "new.txt", ""].join(NUL);
+  const stats = ["1\t2\tkeep.txt", "3\t0\t", "old.txt", "new.txt", ""].join(NUL);
   const { files, limited } = collectChanges({ nameStatus: names, untracked, numstat: stats });
   assert.equal(limited, false);
   assert.deepEqual(files, [
@@ -227,15 +227,20 @@ export function parsePaths(text) {
 export function parseNumstat(text) {
   const fields = String(text ?? "").split("\0");
   const out = new Map();
-  const stat = (add, del) => ({ add: Number(add) || 0, del: Number(del) || 0, binary: add === "-" });
-  for (let i = 0; i + 2 < fields.length; ) {
-    if (fields[i + 2] === "") {
-      if (i + 4 >= fields.length) break;
-      out.set(fields[i + 4], stat(fields[i], fields[i + 1]));
-      i += 5;
-    } else {
-      out.set(fields[i + 2], stat(fields[i], fields[i + 1]));
+  for (let i = 0; i < fields.length; ) {
+    const match = /^(\d+|-)\t(\d+|-)\t([\s\S]*)$/.exec(fields[i]);
+    if (!match) {
+      i += 1;
+      continue;
+    }
+    const stat = { add: Number(match[1]) || 0, del: Number(match[2]) || 0, binary: match[1] === "-" };
+    if (match[3] === "") {
+      if (i + 2 >= fields.length) break;
+      out.set(fields[i + 2], stat);
       i += 3;
+    } else {
+      out.set(match[3], stat);
+      i += 1;
     }
   }
   return out;
